@@ -1,0 +1,16 @@
+{
+  "v1": [{"t": 0.0, "who": "narrator"}, {"t": 3.25, "who": "narrator"}, {"t": 7.15, "who": "dashrath"}, {"t": 12.16, "who": "narrator"}],
+  "v2": [{"t": 0.0, "who": "narrator"}, {"t": 6.01, "who": "manthara"}, {"t": 9.81, "who": "narrator"}, {"t": 12.31, "who": "narrator"}],
+  "v3": [{"t": 0.0, "who": "narrator"}, {"t": 5.38, "who": "narrator"}, {"t": 8.76, "who": "narrator"}, {"t": 10.41, "who": "kaikeyi"}],
+  "v3-after": [{"t": 0.0, "who": "kaikeyi"}, {"t": 2.52, "who": "kaikeyi"}, {"t": 4.88, "who": "narrator"}, {"t": 6.23, "who": "narrator"}, {"t": 9.3, "who": "dashrath"}, {"t": 14.68, "who": "narrator"}],
+  "v4": [{"t": 0.0, "who": "narrator"}, {"t": 2.17, "who": "narrator"}, {"t": 8.16, "who": "dashrath"}, {"t": 9.36, "who": "narrator"}, {"t": 13.06, "who": "narrator"}, {"t": 14.55, "who": "narrator"}],
+  "v4-after": [{"t": 0.0, "who": "narrator"}, {"t": 3.11, "who": "narrator"}, {"t": 4.88, "who": "ram"}, {"t": 7.22, "who": "ram"}, {"t": 10.17, "who": "ram"}, {"t": 12.0, "who": "ram"}],
+  "v5": [{"t": 0.0, "who": "narrator"}, {"t": 4.16, "who": "narrator"}, {"t": 6.72, "who": "narrator"}, {"t": 8.21, "who": "kaushalya"}, {"t": 11.11, "who": "narrator"}],
+  "v5-after": [{"t": 0.0, "who": "narrator"}, {"t": 3.01, "who": "kaushalya"}, {"t": 3.48, "who": "kaushalya"}],
+  "v6": [{"t": 0.0, "who": "narrator"}, {"t": 2.38, "who": "lakshman"}, {"t": 3.93, "who": "lakshman"}, {"t": 6.55, "who": "narrator"}, {"t": 10.29, "who": "ram"}, {"t": 11.83, "who": "ram"}, {"t": 13.91, "who": "narrator"}, {"t": 16.17, "who": "lakshman"}],
+  "v7": [{"t": 0.0, "who": "narrator"}, {"t": 2.42, "who": "ram"}, {"t": 4.68, "who": "ram"}, {"t": 5.95, "who": "narrator"}],
+  "v7-after": [{"t": 0.0, "who": "sita"}, {"t": 5.15, "who": "sita"}, {"t": 8.31, "who": "narrator"}],
+  "v8": [{"t": 0.0, "who": "narrator"}, {"t": 2.01, "who": "narrator"}, {"t": 7.63, "who": "narrator"}, {"t": 9.87, "who": "narrator"}],
+  "v9": [{"t": 0.0, "who": "narrator"}, {"t": 3.18, "who": "narrator"}, {"t": 6.97, "who": "narrator"}, {"t": 8.8, "who": "nagrik"}, {"t": 10.38, "who": "nagrik"}],
+  "v10": [{"t": 0.0, "who": "narrator"}, {"t": 3.46, "who": "dashrath"}, {"t": 4.11, "who": "dashrath"}, {"t": 5.51, "who": "narrator"}, {"t": 9.64, "who": "narrator"}, {"t": 12.16, "who": "narrator"}]
+}

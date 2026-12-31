@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { MoodName } from '../story/types'
 import { runtime } from '../engine/runtime'
 import { blendMood, snapMood } from '../engine/moods'
+import { smoothstep } from '../engine/toon'
 
 /**
  * Sky dome, sun/moon, fog, lights, stars and clouds.
@@ -85,14 +86,20 @@ export function Atmosphere({ mood, cutNonce, cut }: { mood: MoodName; cutNonce: 
     u.sunDir.value.copy(mo.sunDir)
     u.night.value = mo.stars
 
-    // directional light follows the sun direction, centred on the story area
+    // directional light follows the sun direction, centred on the story area, or on the visitor who walks out of it
+    const at = runtime.visitor?.position
+    const middle = sun.current.target
+    middle.position.set(at ? Math.round(at.x / 4) * 4 : 0, 0, at ? Math.round(at.z / 4) * 4 : 0)
+    middle.updateMatrixWorld()
     sun.current.color.copy(mo.sun)
     sun.current.intensity = mo.sunIntensity
     sun.current.position.copy(mo.sunDir).multiplyScalar(40).add(sun.current.target.position)
     sun.current.position.y = Math.max(sun.current.position.y, 6)
     hemi.current.color.copy(mo.skyTop).lerp(mo.ambient, 0.6)
     hemi.current.groundColor.copy(mo.ground).multiplyScalar(0.6)
-    hemi.current.intensity = mo.ambientIntensity * 1.3
+    // away from the lamps of the scene the eye gets used to the night
+    const dark = at ? mo.stars * smoothstep((Math.hypot(at.x, at.z) - 7) / 10) : 0
+    hemi.current.intensity = mo.ambientIntensity * (1.3 + dark * 1.5)
     ambient.current.color.copy(mo.ambient)
     ambient.current.intensity = mo.ambientIntensity * 0.45
   })

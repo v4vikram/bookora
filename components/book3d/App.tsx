@@ -3,9 +3,15 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { Canvas } from '@react-three/fiber'
 import type { Story } from './story/types'
-import { Scene, resolveDirection } from './engine/Scene'
+import { canRide, Scene, resolveDirection } from './engine/Scene'
 import { quality, runtime } from './engine/runtime'
 import type { NavState } from './characters/Character'
+import { AvatarPicker } from './explore/AvatarPicker'
+import { avatarSpec, DEFAULT_AVATAR, loadAvatar, saveAvatar } from './explore/avatar'
+import { ExploreHud } from './explore/ExploreHud'
+import { input } from './explore/input'
+import type { Ride } from './explore/Visitor'
+import { MAPS } from './world/maps'
 import { ambient } from './audio/ambient'
 import { narrator } from './audio/narrator'
 import { BookPanel } from './ui/BookPanel'
@@ -14,8 +20,8 @@ import { LetterModal } from './ui/LetterModal'
 import { TopBar } from './ui/TopBar'
 
 const FADE_MS = 600
-/** the page's text and voice start this long after it appears */
-const TEXT_DELAY = 700
+/** the page's voice starts this long after it appears */
+const VOICE_DELAY = 700
 
 interface Props {
   story: Story
@@ -40,6 +46,13 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
   const [letterOpen, setLetterOpen] = useState(false)
   const [muted, setMuted] = useState(false)
   const [textHidden, setTextHidden] = useState(false)
+  // "Kahani mein utro": the reader walks around in the scene as their own avatar
+  const map = story.map && MAPS[story.map]
+  const [exploring, setExploring] = useState(false)
+  /** the avatar panel is open; 'first' = before the scene has begun */
+  const [picking, setPicking] = useState<'first' | 'change' | null>(null)
+  const [avatar, setAvatar] = useState(() => loadAvatar() ?? DEFAULT_AVATAR)
+  const [ride, setRide] = useState<Ride>(null)
   const busy = useRef(false)
 
   const page = story.pages[index]
@@ -81,7 +94,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
     (next: number) => {
       if (busy.current || next < 0 || next >= story.pages.length || (started && next === index)) return
       setLetterOpen(false)
-      const cut = !started || next !== index + 1 || story.pages[next].transition === 'cut'
+      const cut = exploring || !started || next !== index + 1 || story.pages[next].transition === 'cut'
       const apply = () => {
         setStarted(true)
         setIndex(next)
@@ -90,19 +103,39 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
       if (cut) withFade(apply)
       else apply()
     },
-    [index, started, withFade, story],
+    [index, started, exploring, withFade, story],
   )
 
-  const openBook = () => {
+  const openBook = (walk = false) => {
     narrator.unlock()
     ambient.start()
     ambient.setMuted(muted)
-    goTo(Math.min(Math.max(0, startPage), story.pages.length - 1))
+    if (walk) enter(Math.min(Math.max(0, startPage), story.pages.length - 1))
+    else goTo(Math.min(Math.max(0, startPage), story.pages.length - 1))
+  }
+
+  /** (re)starts a page behind the fade, watching or walking */
+  const restage = (at: number, walk: boolean, choose: typeof picking = null) => {
+    if (busy.current) return
+    withFade(() => {
+      setStarted(true)
+      setIndex(at)
+      setExploring(walk)
+      setPicking(choose)
+      setNav((n) => ({ nonce: n.nonce + 1, cut: true }))
+    })
+  }
+  const enter = (at: number) => restage(at, true, loadAvatar() ? null : 'first')
+  const avatarDone = () => {
+    saveAvatar(avatar)
+    if (picking === 'first') restage(index, true)
+    else setPicking(null)
   }
 
   const restart = () => {
     withFade(() => {
       setInteracted({})
+      setExploring(false)
       setStarted(false)
       setIndex(0)
       setNav((n) => ({ nonce: n.nonce + 1, cut: true }))
@@ -118,6 +151,8 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
   // keyboard: ← → and space
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // on foot the arrow keys walk (see ExploreHud)
+      if (exploring) return
       // a focused button already reacts to Space/Enter natively — don't handle it twice
       if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) return
       if (!started) {
@@ -142,11 +177,11 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
 
   // voice-over: the page's clip, then the answer's clip after the tap
   const clip = done ? `${page.id}-after` : page.id
-  const clipSeconds = (id: string) => story.voice?.seconds[id]
-  const hasClip = started && !!clipSeconds(clip)
+  const spoken = story.voice?.lines[clip]
+  const hasClip = started && picking !== 'first' && !!spoken
   useEffect(() => {
     if (!hasClip) return
-    narrator.play(`${story.voice!.base}/${clip}.mp3`, done ? 250 : TEXT_DELAY)
+    narrator.play(`${story.voice!.base}/${clip}.mp3`, done ? 250 : VOICE_DELAY)
     return () => narrator.stop()
     // nav.nonce: play again when the reader comes back to a page
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +215,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
   const onTouchEnd = (e: TouchEvent) => {
     const s = touch.current
     touch.current = null
-    if (!s || !started || letterOpen) return
+    if (!s || !started || exploring || letterOpen) return
     const p = e.changedTouches[0]
     // a drag on the drawer handle opens or closes the text instead of turning the page
     if ((e.target as HTMLElement).closest?.('.drawer-handle')) {
@@ -197,6 +232,18 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
     goTo(index + (dy < 0 ? 1 : -1))
   }
 
+  const avatarLook = useMemo(() => avatarSpec(avatar), [avatar])
+  const explore = started && exploring && map ? { map, avatar: avatarLook, picking: !!picking, onRide: setRide } : undefined
+
+  // the controls are explained once per visit
+  const [helped, setHelped] = useState(false)
+  const walking = !!explore && !picking
+  useEffect(() => {
+    if (!walking || helped) return
+    const id = window.setTimeout(() => setHelped(true), 9000)
+    return () => window.clearTimeout(id)
+  }, [walking, helped])
+
   return (
     <div className="app" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <Canvas
@@ -207,23 +254,52 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
         camera={{ fov: 42, near: 0.1, far: 1000, position: [10, 9, 20] }}
       >
         <Suspense fallback={null}>
-          <Scene direction={direction} cast={story.cast} nav={nav} onInteract={interact} frameShift={started && !textHidden ? (runtime.lowPower ? 0.2 : 0.16) + (tall ? 0.06 : 0) : 0} />
+          <Scene
+            direction={direction}
+            cast={story.cast}
+            nav={nav}
+            onInteract={interact}
+            frameShift={started && !textHidden ? (runtime.lowPower ? 0.2 : 0.16) + (tall ? 0.06 : 0) : 0}
+            explore={explore}
+          />
         </Suspense>
       </Canvas>
 
       <TopBar
         backHref={backHref}
         title={story.title}
-        visible={started}
+        visible={started && !(explore && picking)}
         muted={muted}
         onToggleMute={() => setMuted((m) => !m)}
         textHidden={textHidden}
         onToggleText={() => setTextHidden((h) => !h)}
+        exploring={exploring}
+        onExplore={map && (() => (exploring ? restage(index, false) : enter(index)))}
+        onAvatar={() => setPicking((p) => p ?? 'change')}
       />
 
-      {!started && <Cover title={story.title} subtitle={story.subtitle} resumePage={startPage > 0 ? startPage + 1 : undefined} onOpen={openBook} />}
+      {!started && <Cover title={story.title} subtitle={story.subtitle} resumePage={startPage > 0 ? startPage + 1 : undefined} onOpen={() => openBook()} onEnter={map && (() => openBook(true))} />}
 
-      {started && (
+      {explore && picking && <AvatarPicker avatar={avatar} onChange={setAvatar} doneLabel={picking === 'first' ? 'Kahani mein utro' : 'Ho gaya'} onDone={avatarDone} />}
+      {walking && (
+        <ExploreHud
+          pageNumber={index + 1}
+          total={story.pages.length}
+          chapter={page.chapter}
+          text={(done && page.interaction?.after.text) || page.text}
+          spoken={spoken}
+          hint={page.interaction && !done ? page.interaction.hint : undefined}
+          onInteract={interact}
+          canRide={canRide(direction)}
+          ride={ride}
+          showHelp={!helped}
+          onPrev={() => goTo(index - 1)}
+          onNext={() => goTo(index + 1)}
+          onHome={() => !busy.current && withFade(() => (input.home = true))}
+        />
+      )}
+
+      {started && !explore && (
         <BookPanel
           key={page.id}
           pageNumber={index + 1}
@@ -234,9 +310,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
           hint={page.interaction && !done ? page.interaction.hint : undefined}
           hidden={textHidden}
           onToggle={() => setTextHidden((h) => !h)}
-          textDelay={TEXT_DELAY}
-          textSeconds={muted ? undefined : clipSeconds(page.id)}
-          afterSeconds={muted ? undefined : clipSeconds(`${page.id}-after`)}
+          spoken={spoken}
           isLast={index === story.pages.length - 1}
           onPrev={() => goTo(index - 1)}
           onNext={() => goTo(index + 1)}

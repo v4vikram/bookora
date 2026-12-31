@@ -1,29 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useSpokenLine } from '../audio/useSpokenLine'
+import { splitLines, type SpokenLine } from '../story/lines'
 
-/** reveals text letter by letter, in `seconds` (the voice's length) or at a fixed pace; tap to finish instantly */
-function useTypewriter(text: string, seconds: number | undefined, startDelay: number) {
-  const [n, setN] = useState(0)
-  const speed = useRef(44)
-  useEffect(() => {
-    speed.current = seconds ? Math.max(8, text.length / seconds) : 44
-  }, [text, seconds])
-  useEffect(() => {
-    setN(0)
-    let raf = 0
-    let chars = 0
-    let last = performance.now() + startDelay
-    const tick = (now: number) => {
-      if (now > last) {
-        chars += ((now - last) / 1000) * speed.current
-        last = now
-      }
-      setN((shown) => Math.max(shown, Math.min(text.length, Math.floor(chars))))
-      if (chars < text.length) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [text, startDelay])
-  return { shown: text.slice(0, n), done: n >= text.length, finish: () => setN(text.length) }
+/** the text with the line being spoken highlighted */
+function StoryLines({ text, now, className }: { text: string; now: number; className?: string }) {
+  const lines = useMemo(() => splitLines(text), [text])
+  return (
+    <p className={`${className ?? ''} ${now >= 0 ? 'speaking' : ''}`}>
+      {lines.map((line, i) => (
+        <Fragment key={i}>
+          <span className={i === now ? 'line now' : 'line'}>{line}</span>{' '}
+        </Fragment>
+      ))}
+    </p>
+  )
 }
 
 interface Props {
@@ -36,10 +26,8 @@ interface Props {
   hidden: boolean
   /** open or close the text drawer */
   onToggle: () => void
-  textDelay: number
-  /** voice lengths, so the text appears as it is spoken */
-  textSeconds?: number
-  afterSeconds?: number
+  /** the clip being played: of `afterText` once it is there, of `text` before */
+  spoken?: SpokenLine[]
   isLast: boolean
   showDragHint: boolean
   onPrev: () => void
@@ -50,8 +38,7 @@ interface Props {
 }
 
 export function BookPanel(p: Props) {
-  const main = useTypewriter(p.text, p.textSeconds, p.textDelay)
-  const after = useTypewriter(p.afterText ?? '', p.afterSeconds, 250)
+  const now = useSpokenLine(p.spoken)
   const [dragHint, setDragHint] = useState(p.showDragHint)
 
   useEffect(() => {
@@ -60,12 +47,7 @@ export function BookPanel(p: Props) {
     return () => window.clearTimeout(id)
   }, [dragHint])
 
-  const finishAll = () => {
-    main.finish()
-    after.finish()
-  }
   const label = String(p.pageNumber).padStart(2, '0')
-  const showEnd = p.isLast && main.done
 
   return (
     <>
@@ -104,26 +86,18 @@ export function BookPanel(p: Props) {
           </span>
         </header>
 
-        <div className="story-text" onClick={finishAll}>
-          <p>
-            {main.shown}
-            {!main.done && <span className="caret" />}
-          </p>
-          {p.afterText && (
-            <p className="after">
-              {after.shown}
-              {!after.done && <span className="caret" />}
-            </p>
-          )}
+        <div className="story-text">
+          <StoryLines text={p.text} now={p.afterText ? -1 : now} />
+          {p.afterText && <StoryLines className="after" text={p.afterText} now={now} />}
         </div>
 
-        {p.hint && main.done && <div className="hint">✨ {p.hint}</div>}
+        {p.hint && <div className="hint">✨ {p.hint}</div>}
 
         <footer className="panel-foot">
           <button className="nav-btn" onClick={p.onPrev} disabled={p.pageNumber === 1} aria-label="Pichla page">
             ‹ Pichla
           </button>
-          {showEnd ? (
+          {p.isLast ? (
             <div className="the-end">
               <span>— Samaapt —</span>
               <button className="nav-btn" onClick={p.onRestart}>
@@ -132,7 +106,7 @@ export function BookPanel(p: Props) {
               {p.endExtra}
             </div>
           ) : (
-            <button className="nav-btn primary" onClick={p.onNext} disabled={p.isLast} aria-label="Agla page">
+            <button className="nav-btn primary" onClick={p.onNext} aria-label="Agla page">
               Agla ›
             </button>
           )}

@@ -2,9 +2,11 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { runtime } from '../../engine/runtime'
+import { damp } from '../../engine/toon'
 import { rng } from '../World'
 import { Crowd, type Act, type Person } from './Crowd'
-import { Arch, City, Earth, Flag, M, Trees } from './parts'
+import { Arch, City, Earth, Flag, M, Trees, type PlaceProps } from './parts'
+import { forestTrees, nagarTrees } from './trees'
 
 /**
  * The road out of Ayodhya. The city gate stands at z = −12, the road runs
@@ -12,39 +14,34 @@ import { Arch, City, Earth, Flag, M, Trees } from './parts'
  *
  * Stages: default = the chariot waits; 'chalo' = it drives off along +z;
  * 'chalo-aage' = the same, a little later: the people on foot are further along.
- * Characters riding it use the same numbers in their cues (see RATH).
+ * Characters with `ride` in their cue stand on it.
  */
 export const RATH = { from: -5, to: 26, speed: 1.05, delay: 1.2, floor: 0.78 }
+/** with the visitor on board it goes on to the river, at a trot */
+export const RIDE_TO = 56
+const RIDE_SPEED = 2.1
 
 const HOUSES = [
   { x: -9.5, z: -16, w: 5, h: 5.5, d: 5 }, { x: 9.5, z: -16, w: 5, h: 6.5, d: 5 }, { x: -16, z: -19, w: 6, h: 8, d: 6 }, { x: 16, z: -19, w: 6, h: 7, d: 6 },
   { x: -3.6, z: -24, w: 5, h: 8.5, d: 5 }, { x: 4, z: -26, w: 6, h: 11, d: 6 }, { x: -23, z: -17, w: 6, h: 6, d: 6 }, { x: 24, z: -17, w: 6, h: 6, d: 6 },
 ]
 
-export function Nagar({ stage }: { stage?: string }) {
+export function Nagar({ stage, joined = false, active = true }: PlaceProps) {
   const people = useMemo(() => citizens(stage === 'chalo-aage'), [stage])
   const dust = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a271', roughness: 1 }), [])
-  const trees = useMemo(() => {
-    const r = rng(17)
-    const out: [number, number, number][] = []
-    while (out.length < 90) {
-      const x = (r() - 0.5) * 100
-      const z = -8 + r() * 85
-      if (Math.abs(x) < 8 + r() * 5) continue
-      out.push([x, z, 1.1 + r() * 0.9])
-    }
-    return out
-  }, [])
+  const trees = useMemo(() => (joined ? forestTrees() : nagarTrees()), [joined])
+  // in the walkable city the road starts at the palace and ends at the river
+  const [z0, z1] = joined ? [-33.4, 62] : [-35, 115]
   return (
     <group>
-      <Earth />
-      <mesh material={dust} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 40]} receiveShadow>
-        <planeGeometry args={[6.4, 150]} />
+      {!joined && <Earth />}
+      <mesh material={dust} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (z0 + z1) / 2]} receiveShadow>
+        <planeGeometry args={[6.4, z1 - z0]} />
       </mesh>
       <Gate />
-      <City houses={HOUSES} seed={5} />
+      {!joined && <City houses={HOUSES} seed={5} />}
       {[-1, 1].map((s) => [-9, -3, 3].map((z) => <Flag key={`${s}${z}`} position={[s * 6.2, 0, z]} height={5.2} material={z === -3 ? M.red : M.saffron} />))}
-      <Crowd people={people} watch={['ramVan']} delay={RATH.delay} />
+      {active && <Crowd people={people} watch={['ramVan']} />}
       <Trees spots={trees} />
       <Rath moving={!!stage?.startsWith('chalo')} />
     </group>
@@ -115,21 +112,35 @@ function Rath({ moving }: { moving: boolean }) {
   const root = useRef<THREE.Group>(null!)
   const wheels = useRef<THREE.Group>(null!)
   const horses = useRef<THREE.Group>(null!)
-  const start = useRef({ page: -1, at: 0 })
-  useFrame(({ clock }) => {
-    // count from the first frame drawn on this page, exactly like the riders do
-    if (start.current.page !== runtime.pageStart) start.current = { page: runtime.pageStart, at: clock.elapsedTime }
-    const t = Math.max(0, clock.elapsedTime - start.current.at - RATH.delay)
-    const gone = moving ? Math.min(t * RATH.speed, RATH.to - RATH.from) : 0
+  const start = useRef({ page: -1, at: 0, speed: 0 })
+  useFrame(({ clock }, rawDt) => {
+    const s = start.current
+    const rath = runtime.rath
+    // count from the first frame drawn on this page
+    if (s.page !== runtime.pageStart) {
+      start.current = { page: runtime.pageStart, at: clock.elapsedTime, speed: 0 }
+      rath.gone = rath.since = 0
+    } else if (moving && runtime.visitor) {
+      // it waits for the visitor and drives only with them on board
+      const dt = Math.min(rawDt, 0.05)
+      const left = RIDE_TO - RATH.from - rath.gone
+      s.speed = damp(s.speed, runtime.visitor.aboard ? Math.min(RIDE_SPEED, left * 0.6) : 0, 1.4, dt)
+      rath.gone += s.speed * dt
+      if (rath.gone > 0.05) rath.since += dt
+    } else if (moving) {
+      rath.since = Math.max(0, clock.elapsedTime - s.at - RATH.delay)
+      rath.gone = Math.min(rath.since * RATH.speed, RATH.to - RATH.from)
+    }
+    const gone = rath.gone
     root.current.position.z = RATH.from + gone
     for (const w of wheels.current.children) w.rotation.x = gone / 0.62
     horses.current.children.forEach((h, i) => {
       const p = gone * 3.4 + i * 1.3
-      const go = moving && t > 0 ? 1 : 0
+      const go = !moving ? 0 : runtime.visitor ? Math.min(1, start.current.speed) : rath.since > 0 ? 1 : 0
       h.position.y = Math.abs(Math.sin(p)) * 0.035 * go
       const legs = h.getObjectByName('legs')!
       legs.children.forEach((l, k) => (l.rotation.x = Math.sin(p + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.42 * go))
-      h.getObjectByName('neck')!.rotation.x = Math.sin(go ? p * 2 : clock.elapsedTime * 1.2 + i) * 0.04
+      h.getObjectByName('neck')!.rotation.x = Math.sin(go > 0.2 ? p * 2 : clock.elapsedTime * 1.2 + i) * 0.04
     })
   })
   const rail = useMemo(() => {

@@ -97,6 +97,39 @@ function hairShell(minY: number, phiStart: number, phiLength: number) {
   return g
 }
 
+/** where long hair hangs from, in the head's coordinates */
+const HAIR_ROOT = [0, -0.02, -0.1] as const
+
+/**
+ * Loose hair in one piece: it leaves the back of the head, lies down on the
+ * shoulders and ends in points. `length` is measured from the middle of the head.
+ */
+function mane(S: Surf, length: number) {
+  const g = new THREE.PlaneGeometry(1, 1, 64, 26)
+  const p = g.attributes.position as THREE.BufferAttribute
+  const mix = THREE.MathUtils.lerp
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) * -2 // across: −1 … 1
+    const v = 0.5 - p.getY(i) // down: 0 … 1
+    const down = v * length
+    const body = S(1.722 - Math.max(down, 0.28), Math.PI - u * (1.02 - v * 0.3), 0.036)
+    const k = THREE.MathUtils.smoothstep(down, 0.05, 0.27)
+    const a = u * 1.5
+    // strands: shallow furrows, and points of different length at the end
+    const furrow = Math.cos(u * 26) * 0.004 * Math.min(1, v * 3)
+    const point = Math.abs(((u * 4.3 + Math.sin(u * 5) * 0.35 + 8.25) % 1) - 0.5) * (1.5 + Math.sin(u * 11))
+    const lift = THREE.MathUtils.smoothstep(v, 0.78, 1) * length * (point * 0.11 + u * u * 0.09)
+    p.setXYZ(
+      i,
+      mix(Math.sin(a) * 0.106, body.x, k) + Math.sin(v * 7 + u * 2) * 0.006 * v - HAIR_ROOT[0],
+      0.03 - down + lift - HAIR_ROOT[1],
+      mix(-Math.cos(a) * 0.112, body.z - 0.008, k) - furrow - HAIR_ROOT[2],
+    )
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 /** a limb with a little muscle shape, hanging down from y = 0 */
 function limb(profile: Profile) {
   // lathe needs the profile bottom → top, or the normals point inward
@@ -393,6 +426,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
       upperBottom: upperEdges && tube(upperEdges.bottom, 0.005, 96, true),
       lock,
       backLock,
+      mane: spec.hair.loose ? mane(S, spec.hair.backLength * 0.6) : null,
       upperArm: limb(UPPER_ARM),
       forearm: limb(FOREARM),
       shin: limb(SHIN),
@@ -424,7 +458,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
           )
         : null,
     }
-  }, [S, plan, B, upper, vanara])
+  }, [spec, S, plan, B, upper, vanara])
 
   // beads along the malas, gold beads for the necklace
   const beads = useMemo(() => {
@@ -598,7 +632,12 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
     }
     // hair hangs straight down however the head is bent
     const hang = b ? (b.headX + b.spineX) * 0.9 : 0
-    if (backHair.current) backHair.current.rotation.x = 0.12 + Math.sin(t * 1.1) * 0.025 - hang
+    if (backHair.current) {
+      const wave = Math.sin(t * 1.1)
+      // loose hair lies on the back: it goes with the back, whatever the head does
+      if (geo.mane) backHair.current.rotation.set(0.03 + wave * 0.012 - (b ? b.headX + Math.min(0, b.spineX) : 0), -head.current.rotation.y * 0.6, 0)
+      else backHair.current.rotation.x = 0.12 + wave * 0.025 - hang
+    }
     if (braid.current) braid.current.rotation.x = -hang
     if (tail.current) {
       tail.current.rotation.y = Math.sin(t * 0.8) * 0.12
@@ -967,7 +1006,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
           <group ref={head} position={[0, 1.722, 0.008]}>
             {headCore(true)}
             {/* side strands falling in front of the shoulders (not on a vanara) */}
-            {!vanara && [-1, 1].map((sd) => (
+            {!vanara && spec.hair.sideLocks && [-1, 1].map((sd) => (
               <mesh key={sd} geometry={geo.sideLock} material={hair.lock} position={[sd * 0.105, 0.03, -0.03]} rotation={[0.12, 0, sd * 0.1]} />
             ))}
             {spec.hair.beard && <Beard color={spec.hair.beard.color} length={spec.hair.beard.length} shape={spec.face.shape} />}
@@ -980,8 +1019,8 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
             )}
             {/* long hair falling down the back */}
             {spec.hair.backLength > 0 && (
-              <group ref={backHair} position={[0, -0.02, -0.1]}>
-                {[
+              <group ref={backHair} position={HAIR_ROOT}>
+                {geo.mane ? <mesh geometry={geo.mane} material={hair.shell} castShadow /> : [
                   [-0.09, 0.85, 0.22], [-0.06, 1.05, 0.1], [-0.03, 1.15, 0.04], [0, 1.1, 0],
                   [0.03, 1.2, -0.05], [0.06, 1.0, -0.1], [0.09, 0.9, -0.2], [-0.045, 0.95, 0.06], [0.045, 0.98, -0.07],
                 ].map(([x, len, rz], i) => (

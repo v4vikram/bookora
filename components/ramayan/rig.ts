@@ -222,6 +222,50 @@ export function walkBody(phase: number, out: Body, female: boolean): Body {
   return out
 }
 
+/** what the frame needs to know to move a body on: see stepRig */
+export interface Gait {
+  pose: SolvedPose
+  /** arms hang like this while walking */
+  relaxed: SolvedPose
+  female: boolean
+  /** the right fist holds a bow, so that arm hardly swings */
+  holds?: boolean
+  moving: boolean
+  /** 0 = standing in the pose … 1 = walking */
+  walk: number
+  phase: number
+  /** head turn and nod, radians */
+  look: number
+  tilt: number
+}
+const X = new THREE.Vector3(1, 0, 0)
+const swing = new THREE.Quaternion()
+const step = standing()
+
+/** eases the rig one frame toward the pose, mixed with the walk cycle; `snap` jumps there */
+export function stepRig(rig: Rig, g: Gait, dt: number, snap = false) {
+  const w = g.walk
+  walkBody(g.phase, step, g.female)
+  const k = snap ? 1 : 1 - Math.exp(-5.5 * dt)
+  const legK = snap ? 1 : 1 - Math.exp(-14 * dt)
+  for (const key of BODY_KEYS) {
+    const add = key === 'headY' ? g.look : key === 'headX' ? g.tilt : 0
+    const goal = g.pose.body[key] * (1 - w) + step[key] * w + add
+    rig.body[key] += (goal - rig.body[key]) * (w > 0.3 && !key.startsWith('head') && !key.startsWith('spine') ? legK : k)
+  }
+  for (const side of ['l', 'r'] as const) {
+    const from = g.moving ? g.relaxed[side] : g.pose[side]
+    const dir = side === 'l' ? 1 : -1
+    const amount = g.holds && side === 'r' ? 0.06 : g.female ? 0.16 : 0.34
+    swing.setFromAxisAngle(X, dir * Math.sin(g.phase) * amount * w)
+    swing.multiply(from.shoulder)
+    rig[side].shoulder.slerp(swing, w > 0.3 ? legK : k)
+    rig[side].elbow.slerp(from.elbow, k)
+    rig[side].wrist.slerp(from.wrist, k)
+  }
+  rig.sway = Math.sin(g.phase) * w
+}
+
 /** what the Character component reads every frame */
 export interface Rig {
   body: Body

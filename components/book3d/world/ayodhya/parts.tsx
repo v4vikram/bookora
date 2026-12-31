@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { quality, runtime } from '../../engine/runtime'
 import { toon } from '../../engine/toon'
 import { rng } from '../World'
@@ -8,6 +9,22 @@ import { rng } from '../World'
 /** Building blocks shared by the palace, the chamber and the city. */
 
 type V3 = [number, number, number]
+
+/** one mesh out of many still ones of the same material */
+export function merged(list: THREE.BufferGeometry[]) {
+  const g = mergeGeometries(list)
+  for (const x of list) x.dispose()
+  return g
+}
+export const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
+
+/** what every place takes. `joined`: part of the walkable city, which brings the ground and the skyline itself */
+export interface PlaceProps {
+  stage?: string
+  joined?: boolean
+  /** false = the story is elsewhere: no real lights here (their number must stay small) */
+  active?: boolean
+}
 
 // Materials and lathes are shared by every instance and live as long as the tab.
 const glow = { emissive: new THREE.Color('#5a3a00'), emissiveIntensity: 0.4 }
@@ -52,14 +69,34 @@ const PILLAR = lathe([
   [0.31, 3.7], [0.27, 3.8], [0.4, 4.02], [0.44, 4.1], [0.44, 4.2],
 ])
 const RING = new THREE.TorusGeometry(1, 0.12, 8, 28)
-/** carved pillar, 4.2 m to the top of the capital */
-export function Pillar({ position }: { position: V3 }) {
+/** gold bands round a pillar: height, radius */
+const BANDS = [[0.62, 0.26], [1.6, 0.28], [2.9, 0.26], [3.64, 0.24]]
+/** carved pillars, 4.2 m to the top of the capital */
+export function Pillars({ at }: { at: V3[] }) {
+  const stone = useRef<THREE.InstancedMesh>(null!)
+  const rings = useRef<THREE.InstancedMesh>(null!)
+  useLayoutEffect(() => {
+    const o = new THREE.Object3D()
+    at.forEach((p, i) => {
+      o.position.set(...p)
+      o.rotation.set(0, 0, 0)
+      o.scale.setScalar(1)
+      o.updateMatrix()
+      stone.current.setMatrixAt(i, o.matrix)
+      BANDS.forEach(([y, r], k) => {
+        o.position.set(p[0], p[1] + y, p[2])
+        o.rotation.set(Math.PI / 2, 0, 0)
+        o.scale.set(r, r, 0.35)
+        o.updateMatrix()
+        rings.current.setMatrixAt(i * BANDS.length + k, o.matrix)
+      })
+    })
+    stone.current.instanceMatrix.needsUpdate = rings.current.instanceMatrix.needsUpdate = true
+  }, [at])
   return (
-    <group position={position}>
-      <mesh geometry={PILLAR} material={M.stone} castShadow receiveShadow />
-      {[[0.62, 0.26], [1.6, 0.28], [2.9, 0.26], [3.64, 0.24]].map(([y, r]) => (
-        <mesh key={y} geometry={RING} material={M.gold} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[r, r, 0.35]} />
-      ))}
+    <group>
+      <instancedMesh ref={stone} args={[PILLAR, M.stone, at.length]} castShadow receiveShadow />
+      <instancedMesh ref={rings} args={[RING, M.gold, at.length * BANDS.length]} />
     </group>
   )
 }
@@ -117,25 +154,22 @@ export function Drape({ position, rotation = 0, side, width = 1.3, height = 3, m
 }
 
 const DIYA_STAND = lathe([[0.2, 0], [0.2, 0.03], [0.05, 0.08], [0.03, 0.2], [0.045, 0.45], [0.025, 0.6], [0.03, 0.95], [0.17, 1.05], [0.19, 1.1]], 16)
-const FLAME = lathe([[0.001, 0], [0.022, 0.025], [0.02, 0.05], [0.001, 0.12]], 8)
+/** a ring of five flames */
+const FLAMES = mergeGeometries([0, 1, 2, 3, 4].map((i) => lathe([[0.001, 0], [0.022, 0.025], [0.02, 0.05], [0.001, 0.12]], 8).translate(Math.cos(i * 1.257) * 0.13, 0, Math.sin(i * 1.257) * 0.13)))
 const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.7, 0.5), toneMapped: false })
 /** a tall brass lamp with a ring of flames; `light` adds a real light */
 export function Deepak({ position, light = false, scale = 1 }: { position: V3; light?: boolean; scale?: number }) {
-  const flames = useRef<THREE.Group>(null!)
+  const flames = useRef<THREE.Mesh>(null!)
   const lamp = useRef<THREE.PointLight>(null)
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + position[0] * 7
-    flames.current.children.forEach((f, i) => f.scale.setScalar(1 + Math.sin(t * 11 + i * 2) * 0.12))
+    flames.current.scale.y = 1 + Math.sin(t * 11) * 0.1 + Math.sin(t * 17.3) * 0.06
     if (lamp.current) lamp.current.intensity = runtime.mood.lamps * (7 + Math.sin(t * 9) * 0.5)
   })
   return (
     <group position={position} scale={scale}>
       <mesh geometry={DIYA_STAND} material={M.gold} castShadow />
-      <group ref={flames} position={[0, 1.1, 0]}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} geometry={FLAME} material={flameMat} position={[Math.cos(i * 1.257) * 0.13, 0, Math.sin(i * 1.257) * 0.13]} />
-        ))}
-      </group>
+      <mesh ref={flames} geometry={FLAMES} material={flameMat} position={[0, 1.1, 0]} />
       {light && quality.pointLights && <pointLight ref={lamp} position={[0, 1.45, 0.15]} color="#ffb566" distance={9} decay={1.5} />}
     </group>
   )
@@ -152,12 +186,22 @@ export function Earth({ y = -0.02 }: { y?: number }) {
   )
 }
 
-const DOME = lathe([[0.62, 0], [0.7, 0.12], [0.66, 0.4], [0.42, 0.72], [0.12, 0.92], [0.05, 1.05], [0.07, 1.12], [0.001, 1.35]], 18)
+export const DOME = lathe([[0.62, 0], [0.7, 0.12], [0.66, 0.4], [0.42, 0.72], [0.12, 0.92], [0.05, 1.05], [0.07, 1.12], [0.001, 1.35]], 18)
 /** the skyline: blocky houses, some with domes, some with a flag */
 export function City({ houses, seed = 11 }: { houses: { x: number; z: number; w: number; h: number; d: number }[]; seed?: number }) {
-  const list = useMemo(() => {
+  const geo = useMemo(() => {
     const r = rng(seed)
-    return houses.map((b) => ({ ...b, tone: r(), dome: r() > 0.4 }))
+    const walls: THREE.BufferGeometry[][] = [[], [], []]
+    const domes: THREE.BufferGeometry[][] = [[], []]
+    const roofs: THREE.BufferGeometry[] = []
+    for (const b of houses) {
+      const tone = r()
+      walls[Math.floor(tone * 3)].push(box(b.w, b.h, b.d, b.x, b.h / 2, b.z))
+      roofs.push(box(b.w + 0.35, 0.2, b.d + 0.35, b.x, b.h + 0.1, b.z))
+      if (r() > 0.4) domes[tone > 0.5 ? 0 : 1].push(DOME.clone().scale(b.w * 0.5, b.w * 0.5, b.w * 0.5).translate(b.x, b.h + 0.2, b.z))
+    }
+    const all = (l: THREE.BufferGeometry[]) => (l.length ? merged(l) : null)
+    return { walls: walls.map(all), domes: domes.map(all), roofs: merged(roofs) }
   }, [houses, seed])
   const walls = useMemo(
     () =>
@@ -189,17 +233,9 @@ export function City({ houses, seed = 11 }: { houses: { x: number; z: number; w:
   )
   return (
     <group>
-      {list.map((b, i) => (
-        <group key={i} position={[b.x, 0, b.z]}>
-          <mesh material={walls[Math.floor(b.tone * 3)]} position={[0, b.h / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[b.w, b.h, b.d]} />
-          </mesh>
-          <mesh material={M.stoneDark} position={[0, b.h + 0.1, 0]}>
-            <boxGeometry args={[b.w + 0.35, 0.2, b.d + 0.35]} />
-          </mesh>
-          {b.dome && <mesh geometry={DOME} material={b.tone > 0.5 ? M.gold : M.white} position={[0, b.h + 0.2, 0]} scale={b.w * 0.5} />}
-        </group>
-      ))}
+      {geo.walls.map((g, i) => g && <mesh key={i} geometry={g} material={walls[i]} castShadow receiveShadow />)}
+      {geo.domes.map((g, i) => g && <mesh key={i} geometry={g} material={i ? M.white : M.gold} />)}
+      <mesh geometry={geo.roofs} material={M.stoneDark} />
     </group>
   )
 }

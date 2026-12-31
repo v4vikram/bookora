@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { runtime } from '../../engine/runtime'
 import { toon } from '../../engine/toon'
 import { Crowd, type Act, type Person } from './Crowd'
-import { Arch, City, Deepak, Drape, Earth, M, paint, Pillar } from './parts'
+import { Arch, City, Deepak, Drape, Earth, M, paint, Pillars, type PlaceProps } from './parts'
 
 /**
  * The royal hall of Ayodhya, open to the city on both sides.
@@ -14,6 +14,7 @@ import { Arch, City, Deepak, Drape, Earth, M, paint, Pillar } from './parts'
 export const DAIS_Y = 0.45
 
 const ROWS = [-7.6, -4.2, -0.8, 2.6, 6]
+const PILLARS = [-1, 1].flatMap((s) => ROWS.map((z): [number, number, number] => [s * 4.6, 0, z]))
 const HOUSES = [
   { x: -16, z: -14, w: 5, h: 5, d: 5 }, { x: -23, z: -7, w: 6, h: 7, d: 6 }, { x: -17, z: 1, w: 4, h: 4.5, d: 5 }, { x: -26, z: 6, w: 6, h: 6, d: 6 },
   { x: -11, z: 24, w: 6, h: 6, d: 5 }, { x: -3, z: 30, w: 6, h: 9, d: 6 }, { x: 6, z: 27, w: 5, h: 6.5, d: 5 }, { x: 14, z: 22, w: 6, h: 5.5, d: 5 },
@@ -34,7 +35,7 @@ function courtiers(stage?: string): Person[] {
   )
 }
 
-export function Sabha({ stage }: { stage?: string }) {
+export function Sabha({ stage, joined = false, active = true }: PlaceProps) {
   const people = useMemo(() => courtiers(stage), [stage])
   const mats = useMemo(() => {
     const floor = paint(
@@ -129,7 +130,7 @@ export function Sabha({ stage }: { stage?: string }) {
 
   return (
     <group>
-      <Earth y={-0.5} />
+      {!joined && <Earth y={-0.5} />}
       <mesh material={mats.floor} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[13, 19]} />
       </mesh>
@@ -157,11 +158,9 @@ export function Sabha({ stage }: { stage?: string }) {
       </mesh>
 
       {/* colonnades, with arches and a beam on top */}
+      <Pillars at={PILLARS} />
       {[-1, 1].map((s) => (
         <group key={s}>
-          {ROWS.map((z) => (
-            <Pillar key={z} position={[s * 4.6, 0, z]} />
-          ))}
           {ROWS.slice(1).map((z) => (
             <Arch key={z} position={[s * 4.6, 2.9, z - 1.7]} rotation={Math.PI / 2} span={3} />
           ))}
@@ -174,14 +173,14 @@ export function Sabha({ stage }: { stage?: string }) {
           {ROWS.slice(0, 4).map((z) => (
             <Drape key={z} position={[s * 4.35, 4.1, z + 0.3]} rotation={-Math.PI / 2} side={1} width={1.2} height={3.2} />
           ))}
-          <Deepak position={[s * 2.95, 0, -3.4]} light />
+          <Deepak position={[s * 2.95, 0, -3.4]} light={active} />
           <Deepak position={[s * 3.4, 0, 1]} />
         </group>
       ))}
       <Drape position={[-2.6, 4.6, -8.25]} side={-1} width={1.5} height={4} />
       <Drape position={[2.6, 4.6, -8.25]} side={1} width={1.5} height={4} />
       {people.length > 0 && <Crowd people={people} watch={['ram', 'ramVan']} />}
-      <City houses={HOUSES} />
+      {!joined && <City houses={HOUSES} />}
     </group>
   )
 }

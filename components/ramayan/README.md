@@ -85,6 +85,8 @@ Fields marked *opt* can be left out; the default is Shri Ram's look.
 | `hair.bunBand` | hex or `null` | Gold band round the bun. |
 | `hair.ribbon` | hex or `null` | Cloth ribbon from the bun, animated. |
 | `hair.backLength` | 0 … 1 | Long hair down the back. 0 = none. |
+| `hair.sideLocks` *opt* | boolean | Two strands in front of the shoulders. Default true. |
+| `hair.loose` *opt* | boolean | The long hair is one soft sheet over the shoulders instead of separate locks. For someone mostly seen from behind (the reader's avatar). |
 | `hair.braid` *opt* | boolean | Plait down the back with gajra and gold jhabba. |
 | `hair.beard` *opt* | `{ color, length }` or `null` | length 0.3 short … 1 to the chest. |
 | `hair.crown` *opt* | `mukut` or `null` | Tall gem-set crown with crest; gives kundal earrings. |
@@ -130,12 +132,48 @@ depend on any of this.
    gestures they drift between, and optionally a walk.
 6. Voice-over: write `content/voices/<slug>.script.json` (who speaks, in
    Devanagari), run `scripts/voice/make_voices.py` (setup is in its header),
-   then set `voice` on the story. Without `voice` the page is silent.
+   then set `voice` on the story. Without `voice` the page is silent. The
+   script also writes `<slug>.timing.json`, which highlights the line being
+   spoken: every sentence and every new speaker is one line, in the page's text
+   and in the script alike, so both need the same number of lines
+   (`story/lines.ts`).
 7. Check every page at desktop size and at 390x844, before and after its tap.
-   If people stand far apart, give the camera shot `portrait: 1.3`.
+   If people stand far apart, give the camera shot `portrait: 1.3`. Then again
+   in walking mode: the scene must show beside the avatar.
 
 When measuring FPS, bring the browser window to the front first: a covered
 window is throttled to about 1 FPS.
+
+## Walking in the story
+
+A story with a `map` can be read in two ways: "Kahani dekho" (the page's camera
+and text) and "Kahani mein utro" (the reader's own avatar walks through the
+scene). Pages, cues, taps and voice are the same data in both.
+
+| File (`components/book3d/`) | What it does |
+| --- | --- |
+| `world/ayodhya/map.ts` | where each place lies in the city, floor height, what blocks the way, where the visitor starts, the chariot's seat |
+| `world/ayodhya/Ayodhya.tsx` | draws the whole city: the page's own place plus palace, bazaar, gate, forest and river around it |
+| `explore/map.ts` | `WorldMap`, and walking: slides along walls, climbs steps, keeps the camera out of walls |
+| `explore/Visitor.tsx` | the avatar and the camera behind it; boarding the chariot; "wapas chalo" |
+| `explore/avatar.ts`, `AvatarPicker.tsx` | the choices (form, skin, hair, clothes), turned into a `CharacterSpec` and kept in the browser |
+| `explore/ExploreHud.tsx`, `input.ts` | joystick, keys, subtitles, compass; what they ask for is read by `Visitor.tsx` every frame |
+
+- The page's place always sits at the origin, so cues keep working: scene
+  position = map position − `places[world]`.
+- A cue with `ride: true` stands on the chariot. The chariot waits until the
+  visitor is aboard and stops when they step down (`runtime.rath`).
+- People turn to a visitor who does namaste nearby, are not walked through, and
+  are not drawn when they stand right in front of the camera (`inFrontOfLens`).
+- New story: write a map like `world/ayodhya/map.ts`, register it in
+  `world/maps.ts` and `MapId`, set `map` on the story. The map must contain
+  every `world` its pages use. Start the visitor where nothing is within 4.5 m
+  behind them, or the camera is pushed into their back.
+- Speed: this mode draws about 1.3 times as many parts as the other one. With
+  the CPU slowed 4 times (a middling phone) the limit is the number of draw
+  calls, not pixels or shadows; two thirds of them are the 50 to 100 parts of
+  each main character. Merging a character's parts per bone is the first thing
+  to try if phones struggle.
 
 ## Review checklist
 

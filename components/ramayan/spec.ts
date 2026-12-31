@@ -109,8 +109,12 @@ export interface CharacterSpec {
     ribbon: string | null
     /** long hair down the back: 0 = none, 1 = Ram's length */
     backLength: number
+    /** the long hair is one soft sheet over the shoulders instead of separate locks; for someone mostly seen from behind */
+    loose?: boolean
     /** a long plait down the back (choti) */
     braid?: boolean
+    /** two strands falling in front of the shoulders; default true */
+    sideLocks?: boolean
     /** beard; length 0.3 = short, 1 = to the chest */
     beard?: { color: string; length: number } | null
     /** a crown replaces the bun */
@@ -163,7 +167,7 @@ export function withDefaults(s: CharacterSpec) {
     ...s,
     body: { form: 'male' as Form, faceSkin: s.body.skin, heads: 1, ...s.body },
     face: { eyes: 'calm' as Eyes, mouth: 'smile' as Mouth, shape: 'oval' as FaceShape, nose: 'straight' as Nose, stubble: false, moustache: null, wrinkles: false, ...s.face },
-    hair: { hairline: 'locks' as Hairline, headband: null, bunHeight: 1, braid: false, beard: null, crown: null, ...s.hair },
+    hair: { hairline: 'locks' as Hairline, headband: null, bunHeight: 1, loose: false, braid: false, sideLocks: true, beard: null, crown: null, ...s.hair },
     outfit: { plain: false, upper: 'bare' as const, upperColor: s.outfit.angavastram ?? s.outfit.dhoti, ...s.outfit },
     accessories: { janeu: false, necklace: false, bridal: false, ...s.accessories },
   }

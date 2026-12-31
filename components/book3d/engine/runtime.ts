@@ -2,6 +2,17 @@ import * as THREE from 'three'
 import type { CharacterId } from '../story/types'
 import { createMoodState } from './moods'
 
+export interface Visitor {
+  /** in the same coordinates as `positions` */
+  position: THREE.Vector3
+  /** did namaste: people nearby answer until this clock time */
+  greetUntil: number
+  /** people in the way add to this; the visitor steps aside by it */
+  push: THREE.Vector2
+  /** standing on the chariot */
+  aboard: boolean
+}
+
 /**
  * Per-frame mutable state shared between 3D components.
  *
@@ -19,8 +30,19 @@ export const runtime = {
   mood: createMoodState(),
   /** reader's camera drag offset (limited) */
   look: { yaw: 0, pitch: 0, zoom: 1, targetYaw: 0, targetPitch: 0, targetZoom: 1, dragging: false },
+  /** the reader's own avatar while they walk around in the story; null in story mode */
+  visitor: null as Visitor | null,
+  /** the chariot: metres driven and seconds since it set off on this page */
+  rath: { gone: 0, since: 0 },
   /** lower particle counts and effects on small/weak devices */
   lowPower: typeof window !== 'undefined' && (window.matchMedia('(max-width: 760px)').matches || (navigator.hardwareConcurrency ?? 8) <= 4),
+}
+
+/** explore mode: is someone standing at this spot so close to the camera that they would fill the picture? Then they are not drawn. */
+export function inFrontOfLens(camera: THREE.Camera, x: number, y: number, z: number) {
+  if (!runtime.visitor) return false
+  const c = camera.position
+  return Math.hypot(c.x - x, Math.max(0, c.y - y - 1.8), c.z - z) < 1.15
 }
 
 /**

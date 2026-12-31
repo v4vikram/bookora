@@ -1,4 +1,4 @@
-import seconds from '@/content/voices/ramayan-vanvas.seconds.json'
+import lines from '@/content/voices/ramayan-vanvas.timing.json'
 import type { CharacterCue, Story } from '@/components/book3d/story/types'
 import { lakshmanRajkumar, lakshmanVan, ramRajkumar, ramVan, sumantra } from '@/components/ramayan/characters/costumes'
 import { dashrath } from '@/components/ramayan/characters/dashrath'
@@ -22,21 +22,17 @@ import { vashishtha } from '@/components/ramayan/characters/vashishtha'
 const DAIS = 0.45
 const onThrone: Pick<CharacterCue, 'from' | 'y' | 'face'> = { from: [0, -6.5], y: DAIS, face: 0 }
 
-/** standing on the chariot as it drives off; the numbers match RATH in world/ayodhya/Nagar.tsx */
-const RIDE = { y: 0.78, glide: true, speed: 1.05, delay: 1.2 }
-const riding = (x: number, z: number): Pick<CharacterCue, 'from' | 'path' | 'y' | 'glide' | 'speed' | 'delay'> => ({
-  from: [x, -5 + z],
-  path: [[x, 26 + z]],
-  ...RIDE,
-})
+/** standing on the chariot, x and z from its middle; the numbers match RATH in world/ayodhya/Nagar.tsx */
+const riding = (x: number, z: number): Pick<CharacterCue, 'from' | 'y' | 'ride'> => ({ from: [x, -5 + z], y: 0.78, ride: true })
 
 export const vanvas: Story = {
   title: 'Vanvas',
   subtitle: 'Ayodhya se vidaai · Ramayan, Ayodhya Kand',
   world: 'sabha',
+  map: 'ayodhya',
   cast: { ram: ramRajkumar, lakshman: lakshmanRajkumar, ramVan, lakshmanVan, sita, dashrath, kaikeyi, kaushalya, vashishtha, sumantra },
 
-  voice: { base: '/audio/ramayan-vanvas', seconds },
+  voice: { base: '/audio/ramayan-vanvas', lines },
 
   cover: {
     stage: 'darbar',

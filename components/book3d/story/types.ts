@@ -7,6 +7,7 @@
  */
 
 import type { CharacterSpec } from '../../ramayan/spec'
+import type { SpokenLine } from './lines'
 
 export type Vec2 = [x: number, z: number]
 export type Vec3 = [x: number, y: number, z: number]
@@ -16,6 +17,8 @@ export type CharacterId = string
 
 /** the place a page happens in (see book3d/world/worlds.tsx) */
 export type WorldId = 'baarish' | 'sabha' | 'kaksh' | 'nagar'
+/** places joined into one world the reader can walk through (see book3d/world/maps.ts) */
+export type MapId = 'ayodhya'
 
 export type Pose =
   | 'idle'
@@ -52,8 +55,10 @@ export interface CharacterCue {
   from: Vec2
   /** height of the floor under them (dais, chariot) */
   y?: number
-  /** move along the path without walking (standing on a chariot) */
+  /** move along the path without walking */
   glide?: boolean
+  /** stands on the chariot and goes where it goes */
+  ride?: boolean
   /** optional waypoints to walk through after `delay` seconds */
   path?: Vec2[]
   speed?: number
@@ -131,11 +136,13 @@ export interface Story {
   title: string
   subtitle: string
   world: WorldId
+  /** set = the reader may enter the story with their own avatar; the map must contain every world used on the pages */
+  map?: MapId
   /** Ramayan-style characters, by the id used in the cues */
   cast?: Record<CharacterId, CharacterSpec>
   cover: { world?: WorldId; stage?: string; mood: MoodName; camera: CameraShot; characters: Record<CharacterId, CharacterCue> }
-  /** voice-over: <base>/<page id>.mp3 and <page id>-after.mp3, with their lengths. Made by scripts/voice/make_voices.py */
-  voice?: { base: string; seconds: Record<string, number> }
+  /** voice-over: <base>/<page id>.mp3 and <page id>-after.mp3, with the start of every line. Made by scripts/voice/make_voices.py */
+  voice?: { base: string; lines: Record<string, SpokenLine[]> }
   pages: Page[]
   letter?: { greeting: string; body: string[]; signature: string }
 }

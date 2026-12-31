@@ -8,7 +8,13 @@ const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 class Narrator {
   private el: HTMLAudioElement | null = null
   private timer = 0
+  private speaking = false
   muted = false
+
+  /** seconds into the clip being spoken (muted or not), null when there is none */
+  get position() {
+    return this.speaking && this.el ? this.el.currentTime : null
+  }
 
   /** call from a tap or key press */
   unlock() {
@@ -16,7 +22,7 @@ class Narrator {
     this.el = new Audio(SILENCE)
     this.el.preload = 'auto'
     this.el.muted = this.muted
-    this.el.onended = () => ambient.duck(false)
+    this.el.onended = () => this.quiet()
     void this.el.play().catch(() => {})
   }
 
@@ -28,14 +34,23 @@ class Narrator {
       el.src = url
       el.currentTime = 0
       ambient.duck(!this.muted)
+      this.speaking = true
       // a blocked or missing clip must never stop the story
-      void el.play().catch(() => ambient.duck(false))
+      void el.play().catch((e: DOMException) => {
+        // AbortError only means that the next clip or stop() came first
+        if (e.name !== 'AbortError') this.quiet()
+      })
     }, delayMs)
   }
 
   stop() {
     window.clearTimeout(this.timer)
     this.el?.pause()
+    this.quiet()
+  }
+
+  private quiet() {
+    this.speaking = false
     ambient.duck(false)
   }
 

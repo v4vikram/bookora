@@ -2,14 +2,16 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { toon } from '../../engine/toon'
 import { rng } from '../World'
-import { Deepak, Drape, Earth, M, paint, Pillar } from './parts'
+import { Arch, box, Deepak, DOME, Drape, Earth, M, merged, paint, Pillars, type PlaceProps } from './parts'
+
+const PILLARS: [number, number, number][] = [[-5, 0, 2.2], [5, 0, 2.2]]
 
 /**
  * Kaikeyi's chamber (the kop-bhavan), open toward the reader.
  * Back wall at z = −4 with a window on the night sky, bed on the left,
  * her thrown-off jewellery on the floor.
  */
-export function Kaksh() {
+export function Kaksh({ joined = false, active = true }: PlaceProps) {
   const mats = useMemo(() => {
     const floor = paint(
       'kaksh-floor', 128, 128,
@@ -60,12 +62,25 @@ export function Kaksh() {
   )
   const jewels = useMemo(() => {
     const r = rng(4)
-    return Array.from({ length: 22 }, (_, i) => ({ p: [1.5 + (r() - 0.5) * 1.9, 0.02, 0.35 + (r() - 0.5) * 1.3] as [number, number, number], ring: i < 7, s: 0.6 + r() * 0.7 }))
+    const o = new THREE.Object3D()
+    return merged(
+      Array.from({ length: 22 }, (_, i) => {
+        o.position.set(1.5 + (r() - 0.5) * 1.9, 0.02, 0.35 + (r() - 0.5) * 1.3)
+        o.scale.setScalar(0.6 + r() * 0.7)
+        const ring = i < 7
+        o.rotation.set(ring ? Math.PI / 2 : i, 0, i)
+        o.updateMatrix()
+        const g = ring ? new THREE.TorusGeometry(0.055, 0.009, 8, 22).toNonIndexed() : new THREE.OctahedronGeometry(0.024, 0)
+        return g.applyMatrix4(o.matrix)
+      }),
+    )
   }, [])
+
+  const jali = useMemo(() => merged([...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => box(0.05, 2.4, 0.06, x, 2.1, -4)), ...[1.3, 1.9, 2.5].map((y) => box(2.4, 0.05, 0.06, 0, y, -4))]), [])
 
   return (
     <group>
-      <Earth y={-0.4} />
+      {joined ? <Shell walls={walls} /> : <Earth y={-0.4} />}
       <mesh material={mats.floor} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[11.3, 10]} />
       </mesh>
@@ -87,31 +102,42 @@ export function Kaksh() {
       ))}
 
       {/* window: jali bars and drapes */}
-      {[-0.8, -0.4, 0, 0.4, 0.8].map((x) => (
-        <mesh key={x} material={M.woodDark} position={[x, 2.1, -4]}>
-          <boxGeometry args={[0.05, 2.4, 0.06]} />
-        </mesh>
-      ))}
-      {[1.3, 1.9, 2.5].map((y) => (
-        <mesh key={y} material={M.woodDark} position={[0, y, -4]}>
-          <boxGeometry args={[2.4, 0.05, 0.06]} />
-        </mesh>
-      ))}
+      <mesh geometry={jali} material={M.woodDark} />
       <Drape position={[-1.5, 3.6, -3.75]} side={1} width={1.1} height={3} />
       <Drape position={[1.5, 3.6, -3.75]} side={-1} width={1.1} height={3} />
 
       <Bed position={[-3.4, 0, -2.2]} />
-      <Pillar position={[-5, 0, 2.2]} />
-      <Pillar position={[5, 0, 2.2]} />
-      <Deepak position={[2.7, 0, -2.6]} light />
-      <Deepak position={[-1.5, 0, -3.1]} light />
+      <Pillars at={PILLARS} />
+      <Deepak position={[2.7, 0, -2.6]} light={active} />
+      <Deepak position={[-1.5, 0, -3.1]} light={active} />
       <Deepak position={[4.4, 0, -0.4]} />
 
       {/* jewellery thrown on the floor */}
-      {jewels.map((j, i) => (
-        <mesh key={i} material={M.gold} position={j.p} rotation={[j.ring ? Math.PI / 2 : i, 0, i]} scale={j.s}>
-          {j.ring ? <torusGeometry args={[0.055, 0.009, 8, 22]} /> : <octahedronGeometry args={[0.024, 0]} />}
-        </mesh>
+      <mesh geometry={jewels} material={M.gold} />
+    </group>
+  )
+}
+
+/** what makes the open stage set a building, for visitors who see it from outside */
+function Shell({ walls }: { walls: { g: THREE.BoxGeometry; p: [number, number, number] }[] }) {
+  return (
+    <group>
+      <mesh material={M.stoneDark} position={[0, -0.21, 0]} receiveShadow>
+        <boxGeometry args={[11.5, 0.4, 10.2]} />
+      </mesh>
+      {walls.map((w, i) => (
+        <mesh key={i} geometry={w.g} material={M.sandstone} position={[w.p[0] * (i < 4 ? 1 : 1.045), w.p[1], w.p[2] - (i < 4 ? 0.25 : 0)]} />
+      ))}
+      <mesh material={M.stone} position={[0, 4.36, -0.75]} castShadow>
+        <boxGeometry args={[11.9, 0.32, 7.2]} />
+      </mesh>
+      <mesh material={M.gold} position={[0, 4.56, -0.75]}>
+        <boxGeometry args={[12.1, 0.1, 7.4]} />
+      </mesh>
+      <Arch position={[0, 2.9, 2.2]} span={9.1} height={1.3} />
+      <mesh geometry={DOME} material={M.gold} position={[0, 4.6, -0.9]} scale={2.4} castShadow />
+      {[-4.6, 4.6].map((x) => (
+        <mesh key={x} geometry={DOME} material={M.white} position={[x, 4.6, 1.6]} scale={0.8} castShadow />
       ))}
     </group>
   )

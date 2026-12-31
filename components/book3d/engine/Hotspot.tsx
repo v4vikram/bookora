@@ -12,6 +12,7 @@ export function Hotspot({ interaction, onTap }: { interaction: Interaction; onTa
   const core = useRef<THREE.Mesh>(null!)
   const [hover, setHover] = useState(false)
   const tmp = useRef(new THREE.Vector3())
+  const label = useRef<HTMLButtonElement>(null)
 
   useFrame((state) => {
     const { char, offset } = interaction.anchor
@@ -33,6 +34,16 @@ export function Hotspot({ interaction, onTap }: { interaction: Interaction; onTa
   const tap = (e?: { stopPropagation?: () => void }) => {
     e?.stopPropagation?.()
     onTap()
+  }
+
+  /** where the words go: over the glow, but never cut off by the screen's edge while the glow is in view */
+  const place = (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
+    const p = tmp.current.setFromMatrixPosition(el.matrixWorld).project(camera)
+    const x = ((p.x + 1) * size.width) / 2
+    const half = (label.current?.offsetWidth ?? 0) / 2 + 8
+    const inFromLeft = THREE.MathUtils.clamp(half - x, 0, half)
+    const inFromRight = THREE.MathUtils.clamp(x - (size.width - half), 0, half)
+    return [x + inFromLeft - inFromRight, ((1 - p.y) * size.height) / 2]
   }
 
   return (
@@ -61,8 +72,8 @@ export function Hotspot({ interaction, onTap }: { interaction: Interaction; onTa
         <sphereGeometry args={[0.42, 8, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <Html center position={[0, 0.32, 0]} zIndexRange={[20, 10]} wrapperClass="hotspot-wrap">
-        <button className="hotspot-label" onClick={() => tap()}>
+      <Html center position={[0, 0.32, 0]} zIndexRange={[20, 10]} wrapperClass="hotspot-wrap" calculatePosition={place}>
+        <button ref={label} className="hotspot-label" onClick={() => tap()}>
           {interaction.hint}
         </button>
       </Html>

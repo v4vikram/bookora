@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { runtime } from '../../engine/runtime'
+import { inFrontOfLens, runtime } from '../../engine/runtime'
 import { smoothstep, toon } from '../../engine/toon'
 
 /**
@@ -19,8 +19,10 @@ export interface Person {
   kind: 'man' | 'woman' | 'child'
   /** they drift between these two */
   acts: [Act, Act]
-  /** walks along +z from z to this z, at `speed` m/s */
+  /** follows the chariot: walks along +z from z to this z, at `speed` m/s */
   walkTo?: number
+  /** strolls along z between z and this z, back and forth */
+  stroll?: number
   speed?: number
 }
 
@@ -230,11 +232,13 @@ interface Props {
   people: Person[]
   /** they turn toward the first of these that is on stage */
   watch: string[]
-  /** seconds before the walkers set off */
-  delay?: number
 }
 
-export function Crowd({ people, watch, delay = 0 }: Props) {
+/** how close the visitor has to come for people to look at them (explore mode) */
+const NOTICE = 3.6
+const GREET = 5
+
+export function Crowd({ people, watch }: Props) {
   const built = useMemo(() => {
     const geo = buildGeometry()
     const r = seeded(4242)
@@ -244,6 +248,7 @@ export function Crowd({ people, watch, delay = 0 }: Props) {
       phase: r() * 20,
       pace: 0.28 + r() * 0.25,
       yaw: NaN,
+      greet: 0,
       cloth: new THREE.Color(CLOTH[Math.floor(r() * CLOTH.length)]),
       second: new THREE.Color(CLOTH[Math.floor(r() * CLOTH.length)]),
       pale: new THREE.Color(PALE[Math.floor(r() * PALE.length)]),
@@ -312,14 +317,17 @@ export function Crowd({ people, watch, delay = 0 }: Props) {
   }, [people])
   useEffect(() => () => built.dispose(), [built])
 
-  const start = useRef({ page: -1, at: 0 })
   const tmp = useMemo(() => ({ m: new THREE.Matrix4(), e: new THREE.Euler(), q: new THREE.Quaternion(), p: new THREE.Vector3(), one: new THREE.Vector3(1, 1, 1), s: new THREE.Vector3() }), [])
 
-  useFrame(({ clock }, rawDt) => {
+  useFrame(({ clock, camera }, rawDt) => {
     const t = clock.elapsedTime
-    if (start.current.page !== runtime.pageStart) start.current = { page: runtime.pageStart, at: t }
-    const since = Math.max(0, t - start.current.at - delay)
+    const since = runtime.rath.since
     const target = watch.map((id) => runtime.positions[id]).find(Boolean)
+    const visitor = runtime.visitor
+    // where this crowd's own coordinates start, in the scene's
+    const ox = built.group.matrixWorld.elements[12]
+    const oy = built.group.matrixWorld.elements[13]
+    const oz = built.group.matrixWorld.elements[14]
     const turn = 1 - Math.exp(-3 * Math.min(rawDt, 0.05))
     const { m, e, q, p, one, s } = tmp
     /** out = parent · translate · rotate */
@@ -330,11 +338,38 @@ export function Crowd({ people, watch, delay = 0 }: Props) {
 
     built.folk.forEach((f, i) => {
       const J = built.joints[i]
-      const dist = f.walkTo === undefined ? 0 : Math.min(since * (f.speed ?? 0.6), f.walkTo - f.z)
-      const walking = f.walkTo !== undefined && since > 0 && f.z + dist < f.walkTo
+      let dist = 0
+      let walking = false
+      let way = 0
+      if (f.walkTo !== undefined) {
+        dist = Math.min(since * (f.speed ?? 0.6), f.walkTo - f.z)
+        walking = since > 0 && f.z + dist < f.walkTo
+      } else if (f.stroll !== undefined) {
+        const length = f.stroll - f.z
+        const along = (t * (f.speed ?? 0.6) + f.phase * 3) % (2 * length)
+        dist = along < length ? along : 2 * length - along
+        walking = true
+        way = along < length ? 0 : Math.PI
+      }
       const z = f.z + dist
-      let yaw = target ? Math.atan2(target.x - f.x, target.z - z) : f.x > 0 ? -Math.PI / 2 : Math.PI / 2
-      if (walking) yaw = 0
+      let yaw = target ? Math.atan2(target.x - ox - f.x, target.z - oz - z) : f.x > 0 ? -Math.PI / 2 : Math.PI / 2
+      if (walking) yaw = way
+
+      let greeting = false
+      if (visitor) {
+        const vx = visitor.position.x - ox - f.x
+        const vz = visitor.position.z - oz - z
+        const away = Math.hypot(vx, vz)
+        if (away < NOTICE && !walking) yaw = Math.atan2(vx, vz)
+        greeting = away < GREET && t < visitor.greetUntil
+        if (greeting) yaw = Math.atan2(vx, vz)
+        const room = f.size * 0.62
+        if (away < room && away > 0.001 && !visitor.aboard) {
+          visitor.push.x += (vx / away) * (room - away)
+          visitor.push.y += (vz / away) * (room - away)
+        }
+      }
+      f.greet += ((greeting ? 1 : 0) - f.greet) * turn
       if (Number.isNaN(f.yaw)) f.yaw = yaw
       f.yaw += Math.atan2(Math.sin(yaw - f.yaw), Math.cos(yaw - f.yaw)) * turn
 
@@ -342,8 +377,13 @@ export function Crowd({ people, watch, delay = 0 }: Props) {
       const w = smoothstep(0.5 + Math.sin(t * f.pace + f.phase) * 1.4)
       const A = STANCES[f.acts[0]]
       const Z = STANCES[f.acts[1]]
-      const mix = (a: number, b: number) => a + (b - a) * w
-      const share = (act: Act) => (f.acts[0] === act ? 1 - w : 0) + (f.acts[1] === act ? w : 0)
+      const share = (act: Act) => ((f.acts[0] === act ? 1 - w : 0) + (f.acts[1] === act ? w : 0)) * (1 - f.greet)
+      // the third value is the same part of the answer to a greeting
+      const mix = (a: number, b: number, g: number) => {
+        const own = a + (b - a) * w
+        return own + (g - own) * f.greet
+      }
+      const G = STANCES.namaste
       const waving = share('wave')
       const cheering = share('cheer')
       const sob = share('weep') * Math.max(0, Math.sin(t * 1.3 + f.phase)) * Math.sin(t * 9 + f.phase)
@@ -351,20 +391,21 @@ export function Crowd({ people, watch, delay = 0 }: Props) {
       const breath = Math.sin(t * 1.7 + f.phase)
       const bounce = cheering * Math.abs(Math.sin(t * 4.5 + f.phase)) * 0.035 + (walking ? Math.abs(step) * 0.02 : 0)
 
-      m.compose(p.set(f.x, (f.y ?? 0) + bounce, z), q.setFromEuler(e.set(0, f.yaw + step * 0.06, Math.sin(t * 0.7 + f.phase) * 0.018, 'YXZ')), s.setScalar(f.size))
+      m.compose(p.set(f.x, (f.y ?? 0) + bounce, z), q.setFromEuler(e.set(0, f.yaw + step * 0.06, Math.sin(t * 0.7 + f.phase) * 0.018, 'YXZ')), s.setScalar(inFrontOfLens(camera, f.x + ox, (f.y ?? 0) + oy, z + oz) ? 0 : f.size))
       J.hips.copy(m)
-      joint(J.chest, J.hips, 0, 0.95, 0, mix(A.lean, Z.lean) + breath * 0.008 + sob * 0.02, -step * 0.1, 0)
+      joint(J.chest, J.hips, 0, 0.95, 0, mix(A.lean, Z.lean, G.lean) + breath * 0.008 + sob * 0.02, -step * 0.1, 0)
       J.chest.multiply(m.makeTranslation(0, -0.95, 0))
-      joint(J.head, J.chest, 0, 1.45, 0, mix(A.head, Z.head) + sob * 0.05, Math.sin(t * 0.43 + f.phase * 3) * 0.16, Math.sin(t * 0.6 + f.phase) * 0.04)
+      joint(J.head, J.chest, 0, 1.45, 0, mix(A.head, Z.head, G.head) + sob * 0.05, Math.sin(t * 0.43 + f.phase * 3) * 0.16, Math.sin(t * 0.6 + f.phase) * 0.04)
       for (const side of [1, -1] as const) {
         const a = side === 1 ? A.l : A.r
         const b = side === 1 ? Z.l : Z.r
+        const n = G.l
         const lift = cheering * Math.sin(t * 6 + f.phase + side) * 0.22
         const swing = step * side * 0.35
         const flap = side === -1 ? waving * Math.sin(t * 7 + f.phase) * 0.42 : 0
         const up = side === 1 ? J.upperL : J.upperR
-        joint(up, J.chest, side * (f.kind === 'woman' ? 0.168 : 0.195), SHOULDER, 0, mix(a[0], b[0]) + swing + lift + breath * 0.01, -side * mix(a[2], b[2]), side * mix(a[1], b[1]))
-        joint(side === 1 ? J.foreL : J.foreR, up, 0, -0.27, 0, mix(a[3], b[3]) - lift * 0.5, 0, flap)
+        joint(up, J.chest, side * (f.kind === 'woman' ? 0.168 : 0.195), SHOULDER, 0, mix(a[0], b[0], n[0]) + swing + lift + breath * 0.01, -side * mix(a[2], b[2], n[2]), side * mix(a[1], b[1], n[1]))
+        joint(side === 1 ? J.foreL : J.foreR, up, 0, -0.27, 0, mix(a[3], b[3], n[3]) - lift * 0.5, 0, flap)
         joint(side === 1 ? J.shinL : J.shinR, J.hips, side * 0.075, Math.max(0, -step * side) * 0.05, step * side * 0.12, 0, 0, 0)
       }
     })

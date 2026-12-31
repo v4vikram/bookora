@@ -8,6 +8,9 @@ import { Atmosphere } from '../world/Atmosphere'
 import { WORLDS } from '../world/worlds'
 import { Actor } from '../../ramayan/Actor'
 import { Weather } from '../world/Weather'
+import { Visitor, type Ride } from '../explore/Visitor'
+import type { WorldMap } from '../explore/map'
+import type { CharacterSpec } from '../../ramayan/spec'
 import { CameraRig } from './CameraRig'
 import { Hotspot } from './Hotspot'
 import { quality, runtime } from './runtime'
@@ -40,6 +43,9 @@ export function resolveDirection(base: Omit<Direction, 'interacted'>, interacted
   }
 }
 
+/** someone on this page rides the chariot, so the visitor may come along */
+export const canRide = (d: Direction) => Object.values(d.characters).some((c) => c.ride)
+
 interface Props {
   direction: Direction
   cast: Story['cast']
@@ -47,9 +53,11 @@ interface Props {
   onInteract: () => void
   /** 0..~0.2: how far to push the framing up (text panel is open) */
   frameShift: number
+  /** the reader walks around in the story as this character; undefined = they watch it */
+  explore?: { map: WorldMap; avatar: CharacterSpec; picking: boolean; onRide: (r: Ride) => void }
 }
 
-export function Scene({ direction, cast, nav, onInteract, frameShift }: Props) {
+export function Scene({ direction, cast, nav, onInteract, frameShift, explore }: Props) {
   const clock = useThree((s) => s.clock)
   const gl = useThree((s) => s.gl)
   useEffect(() => {
@@ -71,7 +79,7 @@ export function Scene({ direction, cast, nav, onInteract, frameShift }: Props) {
   return (
     <>
       <Atmosphere mood={direction.mood} cutNonce={nav.nonce} cut={nav.cut} />
-      <World stage={direction.stage} />
+      {explore ? <explore.map.View at={direction.world} stage={direction.stage} mood={direction.mood} /> : <World stage={direction.stage} />}
       <Weather />
       {Object.entries(direction.characters).map(([id, cue]) =>
         cast?.[id] ? (
@@ -83,7 +91,21 @@ export function Scene({ direction, cast, nav, onInteract, frameShift }: Props) {
       {direction.interaction && !direction.interacted && (
         <Hotspot key={direction.interaction.id} interaction={direction.interaction} onTap={onInteract} />
       )}
-      <CameraRig shot={direction.camera} cast={Object.keys(direction.characters)} cutNonce={nav.nonce} cut={nav.cut} frameShift={frameShift} />
+      {explore ? (
+        <Visitor
+          map={explore.map}
+          at={direction.world}
+          mood={direction.mood}
+          spec={explore.avatar}
+          nonce={nav.nonce}
+          people={Object.keys(direction.characters)}
+          canRide={canRide(direction)}
+          picking={explore.picking}
+          onRide={explore.onRide}
+        />
+      ) : (
+        <CameraRig shot={direction.camera} cast={Object.keys(direction.characters)} cutNonce={nav.nonce} cut={nav.cut} frameShift={frameShift} />
+      )}
       <Effects />
     </>
   )
