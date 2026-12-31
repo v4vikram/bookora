@@ -1,6 +1,6 @@
 import type { Story } from '../story/types'
 
-export function LetterModal({ letter, onClose }: { letter: Story['letter']; onClose: () => void }) {
+export function LetterModal({ letter, onClose }: { letter: NonNullable<Story['letter']>; onClose: () => void }) {
   return (
     <div className="letter-backdrop" onClick={onClose}>
       <article className="letter" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Aarav ka khat">

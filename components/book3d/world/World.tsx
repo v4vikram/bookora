@@ -5,7 +5,7 @@ import { quality, runtime } from '../engine/runtime'
 import { toon } from '../engine/toon'
 
 /** deterministic random so the world looks the same on every load */
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => {
     seed |= 0
     seed = (seed + 0x6d2b79f5) | 0

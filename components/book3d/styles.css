@@ -319,6 +319,16 @@ button {
   animation: b3-bob 1.6s ease-in-out infinite;
 }
 
+/* narrow phones: wrap the hint so it stays on screen */
+@media (max-width: 760px) {
+  .hotspot-label {
+    white-space: normal;
+    width: max-content;
+    max-width: 150px;
+    border-radius: 16px;
+  }
+}
+
 .drag-hint {
   position: absolute;
   top: 70px;

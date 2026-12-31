@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "new-character": "node scripts/new-character.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -16,6 +17,7 @@
     "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "simplex-noise": "^4.0.3",
     "three": "~0.187.0"
   },
   "devDependencies": {

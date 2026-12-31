@@ -36,6 +36,7 @@ const walkToLake: Vec2[] = [
 export const baarishKeBaad: Story = {
   title: 'Baarish Ke Baad',
   subtitle: 'Ek chhoti si 3D prem kahani',
+  world: 'baarish',
 
   cover: {
     mood: 'golden',

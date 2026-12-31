@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { CameraShot } from '../story/types'
+import type { CameraShot, CharacterId } from '../story/types'
 import { runtime } from './runtime'
 import { damp, smoothstep } from './toon'
 
@@ -9,7 +9,7 @@ import { damp, smoothstep } from './toon'
  * Plays the page's camera shot, then adds the reader's (limited) drag/zoom
  * on top, so the reader can look around without breaking the composition.
  */
-export function CameraRig({ shot, cutNonce, cut, frameShift }: { shot: CameraShot; cutNonce: number; cut: boolean; frameShift: number }) {
+export function CameraRig({ shot, cast, cutNonce, cut, frameShift }: { shot: CameraShot; cast: CharacterId[]; cutNonce: number; cut: boolean; frameShift: number }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const gl = useThree((s) => s.gl)
   const size = useThree((s) => s.size)
@@ -21,6 +21,8 @@ export function CameraRig({ shot, cutNonce, cut, frameShift }: { shot: CameraSho
   const shotKey = JSON.stringify(shot)
   useEffect(() => {
     startedAt.current = -1
+    if (shot.type === 'keys' && shot.cut) snap.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shotKey])
 
   useEffect(() => {
@@ -97,9 +99,19 @@ export function CameraRig({ shot, cutNonce, cut, frameShift }: { shot: CameraSho
       P.set(...k0.pos).lerp(tmp.current.a.set(...k1.pos), f)
       L.set(...k0.look).lerp(tmp.current.b.set(...k1.look), f)
     } else if (shot.type === 'follow') {
-      const mid = tmp.current.a.copy(runtime.positions.aarav).add(runtime.positions.meera).multiplyScalar(0.5)
+      const mid = tmp.current.a.set(0, 0, 0)
+      let n = 0
+      for (const id of shot.targets ?? cast) {
+        const p = runtime.positions[id]
+        if (p) {
+          mid.add(p)
+          n++
+        }
+      }
+      if (n) mid.multiplyScalar(1 / n)
       P.copy(mid).add(tmp.current.b.set(...shot.offset))
-      L.copy(mid).setY(shot.lookHeight)
+      L.copy(mid)
+      L.y += shot.lookHeight
     } else {
       const a = t * shot.speed
       P.set(shot.center[0] + Math.cos(a) * shot.radius, shot.center[1] + shot.height, shot.center[2] + Math.sin(a) * shot.radius)
@@ -116,7 +128,7 @@ export function CameraRig({ shot, cutNonce, cut, frameShift }: { shot: CameraSho
     sph.phi = THREE.MathUtils.clamp(sph.phi - l.pitch, 0.25, 1.53)
     // portrait phones are narrow: step back a bit so both characters stay in frame
     const aspect = size.width / size.height
-    sph.radius *= l.zoom * (aspect < 1 ? 1 + (1 - aspect) * 0.5 : 1)
+    sph.radius *= l.zoom * (aspect < 1 ? (1 + (1 - aspect) * 0.5) * (shot.type === 'keys' ? (shot.portrait ?? 1) : 1) : 1)
     P.copy(L).add(tmp.current.a.setFromSpherical(sph))
     P.y = Math.max(P.y, 0.35)
 

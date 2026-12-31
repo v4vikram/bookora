@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { CharacterCue, CharacterId, Vec2 } from '../story/types'
+import type { CharacterCue, Vec2 } from '../story/types'
 import { runtime } from '../engine/runtime'
 import { damp, dampAngle, toon } from '../engine/toon'
 import { JOINT_KEYS, faceFor, poseJoints, walkJoints, zeroJoints, type Face, type Joints } from './poses'
@@ -25,12 +25,14 @@ interface Look {
   scale: number
 }
 
-const LOOKS: Record<CharacterId, Look> = {
+type SimpleId = 'aarav' | 'meera'
+
+const LOOKS: Record<SimpleId, Look> = {
   aarav: { skin: '#e2ad86', hair: '#22160f', top: '#35548c', bottom: '#2c2f3d', shoes: '#4a3426', female: false, scale: 1 },
   meera: { skin: '#f0c3a0', hair: '#1c110b', top: '#e0607e', bottom: '#e0607e', shoes: '#f4efe6', female: true, scale: 0.93 },
 }
 
-const PARTNER: Record<CharacterId, CharacterId> = { aarav: 'meera', meera: 'aarav' }
+const PARTNER: Record<SimpleId, SimpleId> = { aarav: 'meera', meera: 'aarav' }
 
 export interface NavState {
   nonce: number
@@ -38,7 +40,7 @@ export interface NavState {
 }
 
 interface Props {
-  id: CharacterId
+  id: SimpleId
   cue: CharacterCue
   nav: NavState
 }
@@ -173,7 +175,7 @@ export function Character({ id, cue, nav }: Props) {
     }
 
     // ---------- facing ----------
-    const partnerPos = runtime.positions[PARTNER[id]]
+    const partnerPos = runtime.positions[PARTNER[id]]!
     let targetYaw = s.yaw
     if (moving) targetYaw = moveYaw
     else if (cue.face === 'partner') targetYaw = Math.atan2(partnerPos.x - r.position.x, partnerPos.z - r.position.z)
@@ -254,7 +256,7 @@ export function Character({ id, cue, nav }: Props) {
     updateProps(dt, w)
 
     // publish for camera / hotspots / partner
-    runtime.positions[id].copy(r.position)
+    runtime.positions[id]!.copy(r.position)
     runtime.yaw[id] = s.yaw
     if (s.snapFrames > 0) s.snapFrames--
   })

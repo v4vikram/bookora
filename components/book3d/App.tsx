@@ -42,15 +42,18 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
   const page = story.pages[index]
   const done = !!interacted[page.id]
 
+  // a long answer makes the text panel taller
+  const tall = done && (page.interaction?.after.text?.length ?? 0) > 130
+
   const direction = useMemo(
     () =>
       started
         ? resolveDirection(
-            { mood: page.mood, camera: page.camera, characters: page.characters, interaction: page.interaction },
+            { world: page.world ?? story.world, stage: page.stage, mood: page.mood, camera: page.camera, characters: page.characters, interaction: page.interaction },
             done,
           )
-        : resolveDirection({ ...story.cover }, false),
-    [started, page, done],
+        : resolveDirection({ ...story.cover, world: story.cover.world ?? story.world }, false),
+    [started, page, done, story],
   )
 
   /** fade to black, swap, fade back in */
@@ -59,10 +62,15 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
     setFading(true)
     window.setTimeout(() => {
       apply()
-      window.setTimeout(() => {
-        setFading(false)
-        busy.current = false
-      }, 120)
+      // a new page may build new characters and a new place: stay dark until it has been drawn
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          window.setTimeout(() => {
+            setFading(false)
+            busy.current = false
+          }, 120),
+        ),
+      )
     }, FADE_MS)
   }, [])
 
@@ -166,7 +174,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
         camera={{ fov: 42, near: 0.1, far: 1000, position: [10, 9, 20] }}
       >
         <Suspense fallback={null}>
-          <Scene direction={direction} nav={nav} onInteract={interact} frameShift={started && !textHidden ? (runtime.lowPower ? 0.2 : 0.16) : 0} />
+          <Scene direction={direction} cast={story.cast} nav={nav} onInteract={interact} frameShift={started && !textHidden ? (runtime.lowPower ? 0.2 : 0.16) + (tall ? 0.06 : 0) : 0} />
         </Suspense>
       </Canvas>
 
@@ -202,7 +210,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
         />
       )}
 
-      {letterOpen && <LetterModal letter={story.letter} onClose={() => setLetterOpen(false)} />}
+      {letterOpen && story.letter && <LetterModal letter={story.letter} onClose={() => setLetterOpen(false)} />}
 
       <div className={`fade ${fading ? 'on' : ''}`} />
     </div>

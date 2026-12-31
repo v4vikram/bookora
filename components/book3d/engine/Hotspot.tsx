@@ -15,9 +15,13 @@ export function Hotspot({ interaction, onTap }: { interaction: Interaction; onTa
 
   useFrame((state) => {
     const { char, offset } = interaction.anchor
-    const yaw = runtime.yaw[char]
+    const at = runtime.positions[char]
+    if (!at) return
+    const yaw = runtime.yaw[char] ?? 0
     const o = tmp.current.set(...offset).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw)
-    group.current.position.copy(runtime.positions[char]).add(o)
+    group.current.position.copy(at).add(o)
+    // same size on screen in close-ups as in wide shots
+    group.current.scale.setScalar(THREE.MathUtils.clamp(state.camera.position.distanceTo(group.current.position) / 6, 0.4, 1))
     const t = state.clock.elapsedTime
     const pulse = (t * 0.9) % 1
     ring.current.scale.setScalar(0.12 + pulse * 0.28)
@@ -54,7 +58,7 @@ export function Hotspot({ interaction, onTap }: { interaction: Interaction; onTa
           document.body.style.cursor = ''
         }}
       >
-        <sphereGeometry args={[0.32, 8, 8]} />
+        <sphereGeometry args={[0.42, 8, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <Html center position={[0, 0.32, 0]} zIndexRange={[20, 10]} wrapperClass="hotspot-wrap">

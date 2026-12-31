@@ -12,10 +12,8 @@ import { createMoodState } from './moods'
 export const runtime = {
   /** clock time when the current page started */
   pageStart: 0,
-  positions: {
-    aarav: new THREE.Vector3(),
-    meera: new THREE.Vector3(),
-  } as Record<CharacterId, THREE.Vector3>,
+  /** where each character on stage is standing; they add and remove themselves */
+  positions: { aarav: new THREE.Vector3(), meera: new THREE.Vector3() } as Record<CharacterId, THREE.Vector3 | undefined>,
   yaw: { aarav: 0, meera: 0 } as Record<CharacterId, number>,
   /** smoothly blended lighting/weather values */
   mood: createMoodState(),

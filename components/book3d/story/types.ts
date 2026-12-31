@@ -6,10 +6,16 @@
  * story you edit `story.ts` — you don't touch engine code.
  */
 
+import type { CharacterSpec } from '../../ramayan/spec'
+
 export type Vec2 = [x: number, z: number]
 export type Vec3 = [x: number, y: number, z: number]
 
-export type CharacterId = 'aarav' | 'meera'
+/** 'aarav' and 'meera' are the built-in simple characters; every other id must be in `story.cast` */
+export type CharacterId = string
+
+/** the place a page happens in (see book3d/world/worlds.tsx) */
+export type WorldId = 'baarish' | 'sabha' | 'kaksh' | 'nagar'
 
 export type Pose =
   | 'idle'
@@ -22,22 +28,40 @@ export type Pose =
   | 'shy' // head down, hands behind back
   | 'hug'
   | 'wave'
+  // Ramayan characters only (see ramayan/rig.ts)
+  | 'poise' // hands folded in front, a queen's rest pose
+  | 'namaste'
+  | 'kneel' // on the knees, hands joined
+  | 'bless' // hand held out over someone's head
+  | 'throne' // seated upright, hands on the knees
+  | 'slump' // seated, forehead in the hand
+  | 'grieve' // hand on the heart, head down
+  | 'weep' // hand at the face
+  | 'demand' // open palm thrust forward, other hand on the hip
+  | 'aloof' // arms folded
+  | 'anger' // fist raised
+  | 'comfort' // hand on another's shoulder
+  | 'plead' // both palms out
 
-export type Expression = 'neutral' | 'smile' | 'shy' | 'sad' | 'surprised' | 'laugh' | 'love'
+export type Expression = 'neutral' | 'smile' | 'shy' | 'sad' | 'surprised' | 'laugh' | 'love' | 'angry' | 'cry'
 
-export type Prop = 'umbrella' | 'umbrellaOpen' | 'flower' | 'letter' | null
+export type Prop = 'umbrella' | 'umbrellaOpen' | 'flower' | 'letter' | 'bow' | null
 
 export interface CharacterCue {
   /** where the character stands when this page starts (used on a "cut") */
   from: Vec2
+  /** height of the floor under them (dais, chariot) */
+  y?: number
+  /** move along the path without walking (standing on a chariot) */
+  glide?: boolean
   /** optional waypoints to walk through after `delay` seconds */
   path?: Vec2[]
   speed?: number
   delay?: number
-  /** body rotation once standing still: a point to face, 'partner', or a yaw angle in radians */
-  face?: Vec2 | 'partner' | number
+  /** body rotation once standing still: a point, another character's id ('partner' = the other one of a pair), or a yaw angle in radians */
+  face?: Vec2 | CharacterId | number
   /** head-only look (body keeps its facing) */
-  look?: 'partner' | 'up' | 'down' | null
+  look?: 'up' | 'down' | CharacterId | null
   pose: Pose
   expression: Expression
   prop?: Prop
@@ -46,12 +70,18 @@ export interface CharacterCue {
 export type CameraShot =
   | {
       type: 'keys'
+      /** jump to this shot instead of gliding to it */
+      cut?: boolean
+      /** upright phones: step back this much more (1.25 = 25%) when people stand far apart */
+      portrait?: number
       /** t = seconds since the page (or interaction) started */
       keys: { t: number; pos: Vec3; look: Vec3 }[]
     }
   | {
       type: 'follow'
-      /** camera position relative to the midpoint of both characters */
+      /** who to follow; default: everyone on the page */
+      targets?: CharacterId[]
+      /** camera position relative to the midpoint of the followed characters */
       offset: Vec3
       lookHeight: number
     }
@@ -63,7 +93,7 @@ export type CameraShot =
       speed: number
     }
 
-export type MoodName = 'golden' | 'rain' | 'afterRain' | 'sunset' | 'night' | 'nightPetals'
+export type MoodName = 'golden' | 'rain' | 'afterRain' | 'sunset' | 'night' | 'nightPetals' | 'utsav' | 'diya' | 'subah' | 'udaas' | 'godhuli'
 
 export interface Interaction {
   id: string
@@ -85,8 +115,13 @@ export interface Page {
   chapter: string
   text: string
   mood: MoodName
+  /** default: the story's world */
+  world?: WorldId
+  /** what the world itself is doing on this page, e.g. 'chalo' = the chariot leaves */
+  stage?: string
   /** 'cut' = fade to black and teleport; 'continue' = characters keep walking from where they are */
   transition: 'cut' | 'continue'
+  /** only the characters listed here are on stage */
   characters: Record<CharacterId, CharacterCue>
   camera: CameraShot
   interaction?: Interaction
@@ -95,7 +130,10 @@ export interface Page {
 export interface Story {
   title: string
   subtitle: string
-  cover: { mood: MoodName; camera: CameraShot; characters: Record<CharacterId, CharacterCue> }
+  world: WorldId
+  /** Ramayan-style characters, by the id used in the cues */
+  cast?: Record<CharacterId, CharacterSpec>
+  cover: { world?: WorldId; stage?: string; mood: MoodName; camera: CameraShot; characters: Record<CharacterId, CharacterCue> }
   pages: Page[]
-  letter: { greeting: string; body: string[]; signature: string }
+  letter?: { greeting: string; body: string[]; signature: string }
 }

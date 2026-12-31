@@ -1,0 +1,13 @@
+.ram-lab { position: fixed; inset: 0; background: #cfe0c4; touch-action: none; font-family: var(--font-body), system-ui, sans-serif; }
+.ram-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px; color: #fff; font-size: 14px;
+  background: linear-gradient(rgba(20,14,30,0.55), rgba(20,14,30,0)); pointer-events: none; }
+.ram-top a { color: #fff; text-decoration: none; font-weight: 600; pointer-events: auto; padding: 6px 0; }
+.ram-top span { opacity: 0.85; font-family: var(--font-cormorant), serif; font-size: 17px; font-style: italic; }
+.ram-shots { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 5px; border-radius: 999px; background: rgba(20,14,30,0.55); backdrop-filter: blur(8px); }
+.ram-shots button { min-width: 92px; min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: #fff;
+  font: 600 15px var(--font-body), system-ui, sans-serif; cursor: pointer; }
+.ram-shots button[aria-pressed='true'] { background: #f28a1c; color: #2a1406; }
+.ram-hint { position: absolute; left: 0; right: 0; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 62px); margin: 0;
+  text-align: center; color: rgba(255,255,255,0.9); font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); pointer-events: none; }

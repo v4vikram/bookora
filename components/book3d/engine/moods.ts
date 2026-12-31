@@ -73,6 +73,47 @@ export const MOODS: Record<MoodName, MoodSpec> = {
     ground: '#36503c', water: '#2b3a6a', cloud: '#353a72', cloudOpacity: 0.5,
     lamps: 1, stars: 1, rain: 0, fireflies: 1, petals: 1, bloom: 1.2,
   },
+  // ---- Ramayan. The key light comes from the reader's side (+z), so drawn faces stay lit.
+  // festive daylight in the palace
+  utsav: {
+    skyTop: '#4d8fd0', skyBottom: '#ffe3b8', fog: '#f6dcb4', fogNear: 26, fogFar: 110,
+    sun: '#ffe2b0', sunIntensity: 2.1, sunDir: [0.45, 0.75, 0.6],
+    ambient: '#ffecd2', ambientIntensity: 0.95,
+    ground: '#a9a05e', water: '#5b9ac4', cloud: '#fff6e8', cloudOpacity: 0.95,
+    lamps: 0.35, stars: 0, rain: 0, fireflies: 0, petals: 0, bloom: 0.5,
+  },
+  // a lamp-lit room at night
+  diya: {
+    skyTop: '#060a20', skyBottom: '#1c2550', fog: '#171433', fogNear: 14, fogFar: 60,
+    sun: '#ffb878', sunIntensity: 0.95, sunDir: [-0.5, 0.6, 0.65],
+    ambient: '#8f7ac0', ambientIntensity: 0.6,
+    ground: '#3c3a34', water: '#22345e', cloud: '#2a3462', cloudOpacity: 0.5,
+    lamps: 1, stars: 1, rain: 0, fireflies: 0, petals: 0, bloom: 0.95,
+  },
+  // early morning, cool and clear
+  subah: {
+    skyTop: '#6f96cc', skyBottom: '#ffd9c0', fog: '#ecd2c4', fogNear: 22, fogFar: 95,
+    sun: '#ffe0c0', sunIntensity: 1.75, sunDir: [-0.55, 0.6, 0.62],
+    ambient: '#e8e2f2', ambientIntensity: 0.9,
+    ground: '#8f9a5e', water: '#6aa0c8', cloud: '#ffeee6', cloudOpacity: 0.9,
+    lamps: 0.5, stars: 0, rain: 0, fireflies: 0, petals: 0, bloom: 0.5,
+  },
+  // grief: the colour drains out of the day
+  udaas: {
+    skyTop: '#6a7690', skyBottom: '#c9c0be', fog: '#b9b1b2', fogNear: 18, fogFar: 80,
+    sun: '#e6dcd6', sunIntensity: 1.35, sunDir: [0.4, 0.7, 0.62],
+    ambient: '#cfcfe0', ambientIntensity: 0.9,
+    ground: '#7f8260', water: '#6a7f96', cloud: '#c8c6cc', cloudOpacity: 1,
+    lamps: 0.6, stars: 0, rain: 0, fireflies: 0, petals: 0, bloom: 0.45,
+  },
+  // godhuli: the hour of dust, a low orange sun
+  godhuli: {
+    skyTop: '#5a5590', skyBottom: '#ffab6b', fog: '#f0ae7e', fogNear: 20, fogFar: 90,
+    sun: '#ffc08a', sunIntensity: 2.0, sunDir: [0.62, 0.42, 0.66],
+    ambient: '#ffcfae', ambientIntensity: 0.8,
+    ground: '#a08a58', water: '#6a5d9a', cloud: '#ffc4a4', cloudOpacity: 0.9,
+    lamps: 0.6, stars: 0.05, rain: 0, fireflies: 0, petals: 0, bloom: 0.65,
+  },
 }
 
 type ColorKeys = 'skyTop' | 'skyBottom' | 'fog' | 'sun' | 'ambient' | 'ground' | 'water' | 'cloud'
