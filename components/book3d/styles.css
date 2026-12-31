@@ -190,6 +190,74 @@ button {
   opacity: 0;
   pointer-events: none;
 }
+/* ---- text drawer: a tab on the panel's top edge closes it; a small bar opens it again ---- */
+.drawer-handle {
+  touch-action: none;
+}
+.drawer-close {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  transform: translateX(-50%);
+  width: 84px;
+  height: 27px;
+  padding: 0;
+  border: none;
+  border-radius: 14px 14px 0 0;
+  background: var(--paper);
+  color: var(--rose-deep);
+}
+/* a bigger target than it looks, for thumbs */
+.drawer-close::before {
+  content: '';
+  position: absolute;
+  inset: -12px -18px -6px;
+}
+.chev {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 2.5px 0 0 2.5px;
+  transform: translateY(3px) rotate(45deg);
+}
+.chev.down {
+  transform: translateY(-3px) rotate(225deg);
+}
+.drawer-closed {
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 8px 26px rgba(10, 5, 20, 0.35);
+}
+.drawer-closed button {
+  min-width: 46px;
+  height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 22px;
+}
+.drawer-closed button:disabled {
+  opacity: 0.3;
+}
+.drawer-closed .drawer-open {
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rose-deep);
+}
+.drawer-open .chev {
+  margin-right: 8px;
+}
 .panel-head {
   display: flex;
   align-items: center;

@@ -70,10 +70,15 @@ Fields marked *opt* can be left out; the default is Shri Ram's look.
 | `face.browWeight` | ~0.8 … 1.4 | Higher = heavier, sterner brows. |
 | `face.tilak` | `flame` `urdhva` `tripundra` `bindi` `none` | |
 | `face.tilakColor` | hex | Flame, urdhva centre line, tripundra dot, bindi. |
-| `face.eyes` *opt* | `calm` `sharp` `gentle` `fierce` `old` `vanara` | Gentle has lashes; old has heavy lids. |
+| `face.eyes` *opt* | `calm` `sharp` `gentle` `fierce` `old` `vanara` `intense` `soft` `bright` | Gentle has lashes; old has heavy lids; intense = wide open under heavy brows (Lakshman); soft = lowered (Bharat); bright = round, young (Shatrughan). |
+| `face.shape` *opt* | `oval` `round` `square` `long` | Jaw and cheeks. Give every new man a different mix of shape, eyes, nose and hairline, or they all look alike. |
+| `face.nose` *opt* | `straight` `strong` `broad` `hooked` | |
+| `face.stubble` *opt* | boolean | Beard shadow. |
 | `face.mouth` *opt* | `smile` `firm` `lips` `snarl` | `lips` = coloured lips; `snarl` + moustache = curled handlebar. |
 | `face.moustache` *opt* | hex or `null` | Drawn on the face; joins a beard if there is one. |
 | `face.wrinkles` *opt* | boolean | Forehead, smile lines, crow's feet. |
+| `hair.hairline` *opt* | `locks` `back` `parted` `curls` | Hair over the forehead. |
+| `hair.headband` *opt* | hex or `null` | String of beads across the forehead, with red stones. |
 | `hair.color` | hex | All hair shades derive from this; grey/white gets a silver shine. Brows follow light hair. |
 | `hair.bun` | boolean | Jata top-knot. Hidden by a crown. |
 | `hair.bunHeight` *opt* | 1 … 2.2 | Above 1.4 the jata is coiled (rishis). |
@@ -120,7 +125,13 @@ depend on any of this.
    `sabha`, `kaksh`, `nagar` (Ayodhya) and `baarish`.
 3. New pose? Add it to `Pose` in `story/types.ts` and to `POSES` in `rig.ts`.
 4. Add the book to `content/books.ts` with a 960x720 cover in `public/covers/`.
-5. Check every page at desktop size and at 390x844, before and after its tap.
+5. Background people: `<Crowd people={...} watch={[ids]} />` from
+   `world/ayodhya/Crowd.tsx`. Each person has a kind (man, woman, child), two
+   gestures they drift between, and optionally a walk.
+6. Voice-over: write `content/voices/<slug>.script.json` (who speaks, in
+   Devanagari), run `scripts/voice/make_voices.py` (setup is in its header),
+   then set `voice` on the story. Without `voice` the page is silent.
+7. Check every page at desktop size and at 390x844, before and after its tap.
    If people stand far apart, give the camera shot `portrait: 1.3`.
 
 When measuring FPS, bring the browser window to the front first: a covered

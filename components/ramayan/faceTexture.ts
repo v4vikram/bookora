@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Expression } from '../book3d/story/types'
-import type { Eyes, FullSpec, Mouth, Tilak } from './spec'
+import type { Eyes, FullSpec, Mouth, Nose, Tilak } from './spec'
 
 const hex = (c: THREE.Color) => `#${c.getHexString()}`
 /** iris gradient stops from one base colour: near-black top → base → warm, light bottom */
@@ -66,6 +66,9 @@ const EYE: Record<Eyes, { inner: [number, number]; outer: [number, number]; top:
   fierce: { inner: [0.017, 0.001], outer: [0.064, 0.017], top: 0.018, bot: -0.012, iris: [17, 21], flick: 18 },
   old: { inner: [0.017, -0.004], outer: [0.06, 0.002], top: 0.018, bot: -0.017, iris: [21, 25], flick: 4 },
   vanara: { inner: [0.019, -0.002], outer: [0.059, 0.004], top: 0.026, bot: -0.024, iris: [25, 30], flick: 6 },
+  intense: { inner: [0.015, -0.003], outer: [0.064, 0.006], top: 0.026, bot: -0.021, iris: [20, 22], flick: 7 },
+  soft: { inner: [0.017, -0.001], outer: [0.066, -0.002], top: 0.017, bot: -0.017, iris: [22, 27], flick: 5 },
+  bright: { inner: [0.018, -0.005], outer: [0.06, 0.006], top: 0.03, bot: -0.021, iris: [26, 32], flick: 9 },
 }
 
 function eye(ctx: CanvasRenderingContext2D, side: -1 | 1, closed: boolean, iris: string[], style: Eyes, mood: Mood) {
@@ -216,6 +219,9 @@ const BROW: Record<Eyes, { a: number; peak: number; tail: number; thick: number 
   fierce: { a: 0.031, peak: 0.048, tail: 0.058, thick: 1.15 },
   old: { a: 0.041, peak: 0.049, tail: 0.037, thick: 1.25 },
   vanara: { a: 0.042, peak: 0.05, tail: 0.046, thick: 1.6 },
+  intense: { a: 0.036, peak: 0.046, tail: 0.043, thick: 1.35 },
+  soft: { a: 0.043, peak: 0.046, tail: 0.033, thick: 0.95 },
+  bright: { a: 0.045, peak: 0.056, tail: 0.048, thick: 0.85 },
 }
 
 function brow(ctx: CanvasRenderingContext2D, side: -1 | 1, weight: number, style: Eyes, colour: string, mood: Mood) {
@@ -334,6 +340,51 @@ function tears(ctx: CanvasRenderingContext2D) {
     ctx.beginPath()
     ctx.ellipse(X(s * 0.046), Y(-0.08), 5, 7.5, 0, 0, Math.PI * 2)
     ctx.fill()
+  }
+  ctx.restore()
+}
+
+function nose(ctx: CanvasRenderingContext2D, kind: Nose) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = 'rgba(140,70,45,0.75)'
+  ctx.lineWidth = 3.4
+  const line = (w: number, ...p: [number, number][]) => {
+    ctx.lineWidth = w
+    ctx.beginPath()
+    ctx.moveTo(X(p[0][0]), Y(p[0][1]))
+    ctx.quadraticCurveTo(X(p[1][0]), Y(p[1][1]), X(p[2][0]), Y(p[2][1]))
+    ctx.stroke()
+  }
+  if (kind === 'straight') {
+    // anime-style: just a small shadow tick under the tip
+    line(3.4, [0.002, -0.04], [0.008, -0.046], [0.011, -0.05])
+  } else {
+    const wide = kind === 'broad' ? 0.0165 : kind === 'strong' ? 0.013 : 0.011
+    const tip = kind === 'hooked' ? -0.057 : -0.052
+    // nostril wings and the underside of the tip
+    for (const s of [-1, 1]) line(3.2, [s * wide * 0.85, tip + 0.009], [s * wide * 1.25, tip + 0.001], [s * wide * 0.7, tip - 0.001])
+    line(3, [-wide * 0.45, tip - 0.002], [0, tip - (kind === 'hooked' ? 0.007 : 0.003)], [wide * 0.45, tip - 0.002])
+    // bridge: a shadow down one side
+    ctx.strokeStyle = 'rgba(140,70,45,0.42)'
+    if (kind === 'hooked') line(3, [0.007, 0.012], [0.015, -0.015], [0.008, -0.042])
+    else line(3, [0.008, 0.01], [0.0065, -0.015], [0.009, -0.038])
+  }
+  ctx.restore()
+}
+
+/** beard shadow: jaw, chin and upper lip */
+function stubble(ctx: CanvasRenderingContext2D) {
+  ctx.save()
+  let seed = 7
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 1500; i++) {
+    const x = (r() - 0.5) * 0.17
+    const y = -0.055 - r() * 0.06
+    const jaw = Math.abs(x) > 0.05 || y < -0.1 || (y > -0.074 && Math.abs(x) < 0.032)
+    if (!jaw || y > -0.045 - (0.085 - Math.abs(x)) * 0.2) continue
+    ctx.fillStyle = `rgba(60,36,26,${0.18 + r() * 0.25})`
+    ctx.fillRect(X(x), Y(y), 1.8, 3.4)
   }
   ctx.restore()
 }
@@ -584,16 +635,8 @@ export function drawFace(spec: FullSpec, closed = false, expression: Expression 
 
   // a vanara's nose and mouth are on the 3D muzzle instead
   if (!vanara) {
-    // nose: anime-style, just a small shadow tick under the tip
-    ctx.save()
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = 'rgba(140,70,45,0.75)'
-    ctx.lineWidth = 3.4
-    ctx.beginPath()
-    ctx.moveTo(X(0.002), Y(-0.04))
-    ctx.quadraticCurveTo(X(0.008), Y(-0.046), X(0.011), Y(-0.05))
-    ctx.stroke()
-    ctx.restore()
+    nose(ctx, f.nose)
+    if (f.stubble) stubble(ctx)
     const want = mood.mouth ?? f.mouth
     if (want === 'sad' || want === 'open' || want === 'grin') moodMouth(ctx, want, female)
     // painted lips already smile; keep them rather than swapping to a man's mouth

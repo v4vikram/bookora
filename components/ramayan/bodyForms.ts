@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { muscleBulge } from './bodyTexture'
 import { backShape } from './detailTextures'
-import type { Form } from './spec'
+import type { FaceShape, Form } from './spec'
 
 /**
  * Body plans, in the 1.85 m base model's units (the whole character is then
@@ -17,6 +17,30 @@ export const HEAD_PROFILE: Profile = [
 ]
 export const HEAD_X = 0.93
 export const HEAD_Z = 1.06
+
+/** how much wider the cheeks and jaw are, and how far the chin drops (metres) */
+const SHAPES: Record<FaceShape, { cheek: number; jaw: number; chin: number }> = {
+  oval: { cheek: 0, jaw: 0, chin: 0 },
+  round: { cheek: 0.08, jaw: 0.21, chin: -0.005 },
+  square: { cheek: 0.03, jaw: 0.27, chin: 0.004 },
+  long: { cheek: -0.05, jaw: 0.03, chin: 0.015 },
+}
+
+/** bend anything that hugs the head (skull, face decal, hair, beard) to a face shape */
+export function shapeHead<G extends THREE.BufferGeometry>(g: G, shape: FaceShape, amount = 1): G {
+  const s = SHAPES[shape]
+  if (shape === 'oval') return g
+  const p = g.attributes.position as THREE.BufferAttribute
+  const bell = (y: number, at: number, w: number) => Math.exp(-(((y - at) / w) ** 2))
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i)
+    const wide = 1 + amount * (s.cheek * bell(y, -0.02, 0.05) + s.jaw * bell(y, -0.095, 0.04))
+    p.setX(i, p.getX(i) * wide)
+    if (y < -0.05) p.setY(i, y - s.chin * Math.min(1, (-0.05 - y) / 0.09))
+  }
+  g.computeVertexNormals()
+  return g
+}
 
 const MALE_TORSO: Profile = [
   [0.15, 1.0], [0.148, 1.08], [0.158, 1.18], [0.185, 1.3], [0.2, 1.38], [0.192, 1.45], [0.13, 1.5], [0.06, 1.535], [0.001, 1.54],

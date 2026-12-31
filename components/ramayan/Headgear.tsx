@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { toon } from '../book3d/engine/toon'
-import { HEAD_PROFILE, HEAD_X, HEAD_Z, lerpProfile, type Profile } from './bodyForms'
+import { HEAD_PROFILE, HEAD_X, HEAD_Z, lerpProfile, shapeHead, type Profile } from './bodyForms'
+import type { FaceShape } from './spec'
 import { muzzleTexture } from './faceTexture'
 import { hairTextures, repeated } from './hairTexture'
 import { Inked, latheUp } from './ink'
@@ -91,18 +92,18 @@ function beardSector(top: number, len: number, phiStart: number, phiLength: numb
 }
 
 /** a full beard: cheeks from the sideburns, chin below the lower lip, hanging `length` */
-export function Beard({ color, length }: { color: string; length: number }) {
+export function Beard({ color, length, shape = 'oval' }: { color: string; length: number; shape?: FaceShape }) {
   const r = useMemo(() => {
     const t = hairTextures(color)
     return {
       // front sector starts below the mouth, the sides start at the sideburns
-      front: beardSector(-0.1, length, -0.6, 1.2),
-      left: beardSector(-0.03, length, 0.6, 1.1),
-      right: beardSector(-0.03, length, -1.7, 1.1),
+      front: shapeHead(beardSector(-0.1, length, -0.6, 1.2), shape, 0.35),
+      left: shapeHead(beardSector(-0.03, length, 0.6, 1.1), shape, 0.35),
+      right: shapeHead(beardSector(-0.03, length, -1.7, 1.1), shape, 0.35),
       mat: toon('#ffffff', { side: THREE.DoubleSide, map: repeated(t.strands, 2, 1), bumpMap: repeated(t.bump, 2, 1), bumpScale: 1.6 }),
       t,
     }
-  }, [color, length])
+  }, [color, length, shape])
   useEffect(
     () => () => {
       disposeAll([r.mat])

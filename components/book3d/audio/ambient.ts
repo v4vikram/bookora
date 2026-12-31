@@ -4,8 +4,7 @@
  *  - occasional music-box notes on top
  *  - filtered noise for rain, whose volume follows the page's mood
  *
- * No audio files are needed. In a real book you would replace this with
- * composed music + recorded narration (or TTS) per page.
+ * No audio files are needed. The voice-over is separate: see narrator.ts.
  */
 
 const CHORDS = [
@@ -125,6 +124,12 @@ class Ambient {
     this.rain.gain.setTargetAtTime(amount * 0.12, this.ctx.currentTime, 0.4)
     // music gets a bit more muffled in the rain
     this.filter.frequency.setTargetAtTime(1600 - amount * 700, this.ctx.currentTime, 0.5)
+  }
+
+  /** lower the music while someone speaks */
+  duck(on: boolean) {
+    if (!this.ctx) return
+    this.music.gain.setTargetAtTime(on ? 0.07 : 0.22, this.ctx.currentTime, 0.35)
   }
 
   setMuted(m: boolean) {

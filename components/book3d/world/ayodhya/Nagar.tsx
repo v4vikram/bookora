@@ -1,16 +1,17 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { runtime } from '../../engine/runtime'
-import { toon } from '../../engine/toon'
 import { rng } from '../World'
+import { Crowd, type Act, type Person } from './Crowd'
 import { Arch, City, Earth, Flag, M, Trees } from './parts'
 
 /**
  * The road out of Ayodhya. The city gate stands at z = −12, the road runs
  * toward +z (the forest). Citizens line both sides.
  *
- * Stages: default = the chariot waits; 'chalo' = it drives off along +z.
+ * Stages: default = the chariot waits; 'chalo' = it drives off along +z;
+ * 'chalo-aage' = the same, a little later: the people on foot are further along.
  * Characters riding it use the same numbers in their cues (see RATH).
  */
 export const RATH = { from: -5, to: 26, speed: 1.05, delay: 1.2, floor: 0.78 }
@@ -21,6 +22,7 @@ const HOUSES = [
 ]
 
 export function Nagar({ stage }: { stage?: string }) {
+  const people = useMemo(() => citizens(stage === 'chalo-aage'), [stage])
   const dust = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a271', roughness: 1 }), [])
   const trees = useMemo(() => {
     const r = rng(17)
@@ -42,9 +44,9 @@ export function Nagar({ stage }: { stage?: string }) {
       <Gate />
       <City houses={HOUSES} seed={5} />
       {[-1, 1].map((s) => [-9, -3, 3].map((z) => <Flag key={`${s}${z}`} position={[s * 6.2, 0, z]} height={5.2} material={z === -3 ? M.red : M.saffron} />))}
-      <Crowd />
+      <Crowd people={people} watch={['ramVan']} delay={RATH.delay} />
       <Trees spots={trees} />
-      <Rath moving={stage === 'chalo'} />
+      <Rath moving={!!stage?.startsWith('chalo')} />
     </group>
   )
 }
@@ -90,68 +92,22 @@ function Gate() {
   )
 }
 
-/** simple background people: body, head and hair as three instanced meshes */
-function Crowd() {
-  const n = runtime.lowPower ? 44 : 80
-  const people = useMemo(() => {
-    const r = rng(33)
-    return Array.from({ length: n }, (_, i) => {
-      const s = i % 2 ? 1 : -1
-      return { x: s * (3.9 + r() * 1.9), z: -10 + (i / n) * 20 + r() * 0.5, h: 0.88 + r() * 0.16, hue: Math.floor(r() * 7), phase: r() * 6, tilt: r() * 0.12 }
-    })
-  }, [n])
-  const body = useRef<THREE.InstancedMesh>(null!)
-  const head = useRef<THREE.InstancedMesh>(null!)
-  const hair = useRef<THREE.InstancedMesh>(null!)
-  const g = useMemo(() => {
-    const profile: [number, number][] = [[0.24, 0], [0.22, 0.4], [0.17, 0.85], [0.21, 1.15], [0.2, 1.3], [0.08, 1.42], [0.055, 1.5]]
-    const b = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 14)
-    b.scale(1, 1, 0.72)
-    return { body: b, head: new THREE.SphereGeometry(0.125, 14, 12), hair: new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6) }
-  }, [])
-  const white = useMemo(() => toon('#ffffff'), [])
-  const o = useMemo(() => new THREE.Object3D(), [])
-
-  useLayoutEffect(() => {
-    const cloth = ['#d98a2b', '#b23a3a', '#e8dcc0', '#7d4a8c', '#3f7f6a', '#d2b04a', '#c4617a'].map((c) => new THREE.Color(c))
-    const skin = new THREE.Color('#dba27c')
-    const dark = new THREE.Color('#1d130d')
-    people.forEach((p, i) => {
-      body.current.setColorAt(i, cloth[p.hue])
-      head.current.setColorAt(i, skin)
-      hair.current.setColorAt(i, dark)
-    })
-  }, [people])
-
-  // they turn to follow Ram, and sway a little
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    const ram = runtime.positions.ramVan
-    people.forEach((p, i) => {
-      const yaw = ram ? Math.atan2(ram.x - p.x, ram.z - p.z) : p.x > 0 ? -Math.PI / 2 : Math.PI / 2
-      o.rotation.set(p.tilt, yaw, Math.sin(t * 0.8 + p.phase) * 0.02, 'YXZ')
-      o.scale.setScalar(p.h)
-      o.position.set(p.x, 0, p.z)
-      o.updateMatrix()
-      body.current.setMatrixAt(i, o.matrix)
-      o.translateY(1.6 * p.h)
-      o.translateZ(0.02)
-      o.updateMatrix()
-      head.current.setMatrixAt(i, o.matrix)
-      o.translateY(0.02 * p.h)
-      o.translateZ(-0.025)
-      o.updateMatrix()
-      hair.current.setMatrixAt(i, o.matrix)
-    })
-    for (const m of [body, head, hair]) m.current.instanceMatrix.needsUpdate = true
-  })
-  return (
-    <group>
-      <instancedMesh ref={body} args={[g.body, white, n]} castShadow frustumCulled={false} />
-      <instancedMesh ref={head} args={[g.head, white, n]} frustumCulled={false} />
-      <instancedMesh ref={hair} args={[g.hair, white, n]} frustumCulled={false} />
-    </group>
-  )
+/** citizens along both sides of the road, and a few who walk after the chariot */
+function citizens(second: boolean): Person[] {
+  const r = rng(33)
+  const n = runtime.lowPower ? 44 : 76
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)]
+  const kind = (): Person['kind'] => pick(['man', 'man', 'woman', 'woman', 'woman', 'child'])
+  const mood = (): [Act, Act] => pick<[Act, Act]>([['namaste', 'wave'], ['namaste', 'bow'], ['weep', 'bow'], ['weep', 'namaste'], ['still', 'wave'], ['still', 'weep'], ['wave', 'still']])
+  const people: Person[] = Array.from({ length: n }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (3.9 + r() * 1.9), z: -10 + (i / n) * 20 + r() * 0.5, kind: kind(), acts: mood() }))
+  // on the second page of the drive they have already come a good way
+  const walkers = runtime.lowPower ? 6 : 10
+  for (let i = 0; i < walkers; i++) {
+    const side = second && i % 2 ? -1 : 1
+    const z = -7.4 + i * 0.75 + r() * 0.4 + (second ? 9 : 0)
+    people.push({ x: side * (1.75 + r() * 1.1), z, kind: kind(), acts: pick<[Act, Act]>([['still', 'wave'], ['still', 'namaste'], ['still', 'still']]), walkTo: z + 16, speed: 0.55 + r() * 0.2 })
+  }
+  return people
 }
 
 /** the royal chariot and its two white horses, facing +z */

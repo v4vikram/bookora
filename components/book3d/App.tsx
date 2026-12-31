@@ -7,12 +7,15 @@ import { Scene, resolveDirection } from './engine/Scene'
 import { quality, runtime } from './engine/runtime'
 import type { NavState } from './characters/Character'
 import { ambient } from './audio/ambient'
+import { narrator } from './audio/narrator'
 import { BookPanel } from './ui/BookPanel'
 import { Cover } from './ui/Cover'
 import { LetterModal } from './ui/LetterModal'
 import { TopBar } from './ui/TopBar'
 
 const FADE_MS = 600
+/** the page's text and voice start this long after it appears */
+const TEXT_DELAY = 700
 
 interface Props {
   story: Story
@@ -91,6 +94,7 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
   )
 
   const openBook = () => {
+    narrator.unlock()
     ambient.start()
     ambient.setMuted(muted)
     goTo(Math.min(Math.max(0, startPage), story.pages.length - 1))
@@ -133,10 +137,34 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
 
   useEffect(() => {
     ambient.setMuted(muted)
+    narrator.setMuted(muted)
   }, [muted])
 
-  // leaving the page must stop the music
-  useEffect(() => () => ambient.stop(), [])
+  // voice-over: the page's clip, then the answer's clip after the tap
+  const clip = done ? `${page.id}-after` : page.id
+  const clipSeconds = (id: string) => story.voice?.seconds[id]
+  const hasClip = started && !!clipSeconds(clip)
+  useEffect(() => {
+    if (!hasClip) return
+    narrator.play(`${story.voice!.base}/${clip}.mp3`, done ? 250 : TEXT_DELAY)
+    return () => narrator.stop()
+    // nav.nonce: play again when the reader comes back to a page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasClip, clip, nav.nonce, story])
+  useEffect(() => {
+    const onVisibility = () => narrator.setHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // leaving the page must stop the music and the voice
+  useEffect(
+    () => () => {
+      narrator.stop()
+      ambient.stop()
+    },
+    [],
+  )
 
   useEffect(() => {
     if (started) onPage?.(index, story.pages.length)
@@ -154,6 +182,11 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
     touch.current = null
     if (!s || !started || letterOpen) return
     const p = e.changedTouches[0]
+    // a drag on the drawer handle opens or closes the text instead of turning the page
+    if ((e.target as HTMLElement).closest?.('.drawer-handle')) {
+      if (Math.abs(p.clientY - s.y) > 24) setTextHidden(p.clientY > s.y)
+      return
+    }
     const dx = p.clientX - s.x
     const dy = p.clientY - s.y
     const quick = performance.now() - s.t < 700
@@ -200,6 +233,10 @@ export default function App({ story, backHref, startPage = 0, onPage, endExtra }
           afterText={done ? page.interaction?.after.text : undefined}
           hint={page.interaction && !done ? page.interaction.hint : undefined}
           hidden={textHidden}
+          onToggle={() => setTextHidden((h) => !h)}
+          textDelay={TEXT_DELAY}
+          textSeconds={muted ? undefined : clipSeconds(page.id)}
+          afterSeconds={muted ? undefined : clipSeconds(`${page.id}-after`)}
           isLast={index === story.pages.length - 1}
           onPrev={() => goTo(index - 1)}
           onNext={() => goTo(index + 1)}

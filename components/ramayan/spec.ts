@@ -28,6 +28,15 @@ export type Eyes =
   | 'fierce' // narrow, small iris, brows pulled down (Ravan)
   | 'old' // heavy lids, lines under the eyes
   | 'vanara' // round, wide-set
+  | 'intense' // wide open, the whole iris showing, heavy level brows (Lakshman)
+  | 'soft' // long, half-lowered, outer corners down: grieving, gentle (Bharat)
+  | 'bright' // big, round and young (Shatrughan)
+
+/** jaw and cheeks: changes the silhouette of the head */
+export type FaceShape = 'oval' | 'round' | 'square' | 'long'
+export type Nose = 'straight' | 'strong' | 'broad' | 'hooked'
+/** locks = loose locks on the forehead, back = combed back, parted = centre parting, curls = short curls */
+export type Hairline = 'locks' | 'back' | 'parted' | 'curls'
 
 export type Mouth = 'smile' | 'firm' | 'lips' | 'snarl'
 
@@ -74,12 +83,22 @@ export interface CharacterSpec {
     mouth?: Mouth
     /** moustache colour; null/omitted = clean shaven */
     moustache?: string | null
+    /** default 'oval' (Ram) */
+    shape?: FaceShape
+    /** default 'straight' */
+    nose?: Nose
+    /** a few days of beard shadow */
+    stubble?: boolean
     /** forehead and cheek lines for older characters */
     wrinkles?: boolean
   }
 
   hair: {
     color: string
+    /** default 'locks' */
+    hairline?: Hairline
+    /** a string of beads across the forehead; colour, null = none */
+    headband?: string | null
     /** jata (top-knot) */
     bun: boolean
     /** 1 = Ram's bun; ~2.2 = a rishi's tall jata */
@@ -143,8 +162,8 @@ export function withDefaults(s: CharacterSpec) {
   return {
     ...s,
     body: { form: 'male' as Form, faceSkin: s.body.skin, heads: 1, ...s.body },
-    face: { eyes: 'calm' as Eyes, mouth: 'smile' as Mouth, moustache: null, wrinkles: false, ...s.face },
-    hair: { bunHeight: 1, braid: false, beard: null, crown: null, ...s.hair },
+    face: { eyes: 'calm' as Eyes, mouth: 'smile' as Mouth, shape: 'oval' as FaceShape, nose: 'straight' as Nose, stubble: false, moustache: null, wrinkles: false, ...s.face },
+    hair: { hairline: 'locks' as Hairline, headband: null, bunHeight: 1, braid: false, beard: null, crown: null, ...s.hair },
     outfit: { plain: false, upper: 'bare' as const, upperColor: s.outfit.angavastram ?? s.outfit.dhoti, ...s.outfit },
     accessories: { janeu: false, necklace: false, bridal: false, ...s.accessories },
   }

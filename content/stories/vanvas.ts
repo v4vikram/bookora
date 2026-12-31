@@ -1,3 +1,4 @@
+import seconds from '@/content/voices/ramayan-vanvas.seconds.json'
 import type { CharacterCue, Story } from '@/components/book3d/story/types'
 import { lakshmanRajkumar, lakshmanVan, ramRajkumar, ramVan, sumantra } from '@/components/ramayan/characters/costumes'
 import { dashrath } from '@/components/ramayan/characters/dashrath'
@@ -35,7 +36,10 @@ export const vanvas: Story = {
   world: 'sabha',
   cast: { ram: ramRajkumar, lakshman: lakshmanRajkumar, ramVan, lakshmanVan, sita, dashrath, kaikeyi, kaushalya, vashishtha, sumantra },
 
+  voice: { base: '/audio/ramayan-vanvas', seconds },
+
   cover: {
+    stage: 'darbar',
     mood: 'utsav',
     camera: {
       type: 'keys',
@@ -56,6 +60,7 @@ export const vanvas: Story = {
       id: 'v1',
       chapter: 'Kal Rajtilak Hai',
       mood: 'utsav',
+      stage: 'darbar',
       transition: 'cut',
       text:
         'Ayodhya ki raj sabha mein aaj utsav hai. Boodhe Raja Dashrath ne sabke saamne ghoshna ki: “Kal mere sabse bade putra, Ram, ka rajtilak hoga.” ' +
@@ -146,6 +151,7 @@ export const vanvas: Story = {
       id: 'v4',
       chapter: 'Ram Ka Uttar',
       mood: 'subah',
+      stage: 'sannata',
       transition: 'cut',
       text:
         'Subah Ram ko bulaya gaya. Pita singhasan par toote hue baithe the, unke muh se bas ek shabd nikla: “Ram…” ' +
@@ -275,6 +281,7 @@ export const vanvas: Story = {
       id: 'v8',
       chapter: 'Valkal',
       mood: 'udaas',
+      stage: 'sannata',
       transition: 'cut',
       text:
         'Mukut utar gaya, resham utar gaya. Ram aur Lakshman ne ped ki chhaal ke vastra, valkal, pehen liye. ' +
@@ -319,7 +326,7 @@ export const vanvas: Story = {
       chapter: 'Chaudah Saal',
       mood: 'godhuli',
       world: 'nagar',
-      stage: 'chalo',
+      stage: 'chalo-aage',
       transition: 'cut',
       text:
         'Raja Dashrath nange pair peeche daude: “Ram! Rath roko!” Par rath door hota gaya, aur dhool ke baadal mein kho gaya. ' +

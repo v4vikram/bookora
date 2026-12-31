@@ -134,6 +134,8 @@ export interface Story {
   /** Ramayan-style characters, by the id used in the cues */
   cast?: Record<CharacterId, CharacterSpec>
   cover: { world?: WorldId; stage?: string; mood: MoodName; camera: CameraShot; characters: Record<CharacterId, CharacterCue> }
+  /** voice-over: <base>/<page id>.mp3 and <page id>-after.mp3, with their lengths. Made by scripts/voice/make_voices.py */
+  voice?: { base: string; seconds: Record<string, number> }
   pages: Page[]
   letter?: { greeting: string; body: string[]; signature: string }
 }

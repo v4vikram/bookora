@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js'
 import { toon } from '../book3d/engine/toon'
 import { DECAL_SIZE, DECAL_Y, faceTextures } from './faceTexture'
@@ -14,7 +15,7 @@ import { BACK_H, BACK_TOP, BACK_W, backLines, fabric, forearmLines, neckLines, s
 import { hairTextures, repeated } from './hairTexture'
 import { BODY_H, BODY_TOP, BODY_W, bodyTexture } from './bodyTexture'
 import { armourTexture } from './ornaments'
-import { HEAD_PROFILE, HEAD_X, HEAD_Z, PLANS, surface, type Profile, type Surf } from './bodyForms'
+import { HEAD_PROFILE, HEAD_X, HEAD_Z, PLANS, shapeHead, surface, type Profile, type Surf } from './bodyForms'
 import { bandEdges, ribbon, taperedTube, tube, wrapBand } from './clothGeo'
 import { FORE_LEN, SHOULDER_Y, UPPER_LEN, restPose, type Hands, type Rig, type Side } from './rig'
 import { withDefaults, type CharacterSpec, type RightHand } from './spec'
@@ -113,6 +114,23 @@ const disposeMats = (ms: Mat[]) => {
   }
 }
 
+/** forehead hair for the other hairlines: x, y, z, tilt x, tilt z, size */
+const LOCKS: Record<'back' | 'parted' | 'curls', [number, number, number, number, number, number][]> = {
+  // combed back: only short sideburns
+  back: [[-0.102, 0.03, 0.02, 0.05, 0.1, 0.8], [0.102, 0.03, 0.02, 0.05, -0.1, 0.8]],
+  // long strands sweeping from a centre parting to both temples
+  parted: [
+    [-0.012, 0.118, 0.094, 0.75, -1.05, 0.95], [-0.04, 0.11, 0.095, 0.5, -0.8, 1], [-0.07, 0.096, 0.08, 0.25, -0.3, 1.05], [-0.094, 0.066, 0.05, 0.1, 0.06, 1.1],
+    [0.012, 0.118, 0.094, 0.75, 1.05, 0.95], [0.04, 0.11, 0.095, 0.5, 0.8, 1], [0.07, 0.096, 0.08, 0.25, 0.3, 1.05], [0.094, 0.066, 0.05, 0.1, -0.06, 1.1],
+  ],
+  // many short, plump locks pointing every way
+  curls: [
+    [-0.09, 0.09, 0.062, 0.3, 0.9, 0.6], [-0.066, 0.1, 0.086, 0.5, -0.5, 0.6], [-0.04, 0.108, 0.098, 0.7, 0.7, 0.6], [-0.014, 0.112, 0.102, 0.7, -0.6, 0.6],
+    [0.014, 0.112, 0.102, 0.7, 0.6, 0.6], [0.04, 0.108, 0.098, 0.7, -0.7, 0.6], [0.066, 0.1, 0.086, 0.5, 0.5, 0.6], [0.09, 0.09, 0.062, 0.3, -0.9, 0.6],
+    [-0.104, 0.05, 0.03, 0.1, 0.5, 0.7], [0.104, 0.05, 0.03, 0.1, -0.5, 0.7], [-0.106, 0.015, 0.02, 0, 0.3, 0.6], [0.106, 0.015, 0.02, 0, -0.3, 0.6],
+  ],
+}
+
 // ---------------------------------------------------------------- the character
 interface CharacterProps {
   spec: CharacterSpec
@@ -142,6 +160,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
       face: toon(spec.body.skin, { gradientMap: ramp(FACE_RAMP), ...SKIN_WARM }),
       ribbon: toon(spec.hair.ribbon ?? '#ffffff', { side: THREE.DoubleSide }),
       bunBand: toon(spec.hair.bunBand ?? C.gold, GOLD_GLOW),
+      beads: toon(spec.hair.headband ?? '#ffffff', { emissive: new THREE.Color('#3a2a18'), emissiveIntensity: 0.4 }),
       gold: toon(C.gold, GOLD_GLOW),
       wood: toon(C.wood),
       nail: toon('#f4c9b0', { gradientMap: ramp(FACE_RAMP) }),
@@ -241,14 +260,28 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
 
   // ---- geometry built once ------------------------------------------------
   const geo = useMemo(() => {
-    const head = lathe(HEAD_PROFILE, HEAD_Z, 48, HEAD_X)
+    const shape = spec.face.shape
+    const back = spec.hair.hairline === 'back'
+    const head = shapeHead(lathe(HEAD_PROFILE, HEAD_Z, 48, HEAD_X), shape)
     // front sector left open for the face: |phi| < 1.05 rad
-    const hairCap = hairShell(0.088, 0, Math.PI * 2)
-    const hairSides = hairShell(-0.035, 1.05, Math.PI * 2 - 2.1)
-    const hairBack = hairShell(-0.12, 1.9, Math.PI * 2 - 3.8)
+    const hairCap = hairShell(back ? 0.1 : 0.088, 0, Math.PI * 2)
+    const hairSides = shapeHead(hairShell(-0.035, back ? 1.2 : 1.05, Math.PI * 2 - (back ? 2.4 : 2.1)), shape)
+    const hairBack = shapeHead(hairShell(-0.12, 1.9, Math.PI * 2 - 3.8), shape)
     const probe = new THREE.Mesh(head)
     probe.updateMatrixWorld()
     const face = new DecalGeometry(probe, new THREE.Vector3(0, DECAL_Y, 0.12), new THREE.Euler(0, 0, 0), new THREE.Vector3(DECAL_SIZE, DECAL_SIZE, 0.16))
+    // beads strung round the head just under the hairline, dipping at the forehead
+    // (every fifth one is a red stone)
+    const bead = (red: boolean) =>
+      mergeGeometries(
+        Array.from({ length: 31 }, (_, i) => i).filter((i) => (i % 5 === 0) === red).map((i) => {
+          const a = ((i - 15) / 15) * 1.8
+          const y = 0.094 - 0.012 * Math.cos(a)
+          const r = lerpProfileY(HEAD_PROFILE, y) * 1.05 + 0.006
+          return new THREE.SphereGeometry(red ? 0.0078 : 0.0059, 10, 8).translate(Math.sin(a) * r * HEAD_X, y, Math.cos(a) * r * HEAD_Z)
+        }),
+      )
+    const beads = [bead(false), bead(true)]
 
     // torso: lathe, then push the front out (pecs and abs, or bust) and shape the back
     const torso = lathe(plan.torso, plan.torsoZ, 64)
@@ -338,6 +371,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
       hairCap,
       hairSides,
       hairBack,
+      beads,
       torso,
       bodyLines: plan.lines
         ? new DecalGeometry(torsoProbe, new THREE.Vector3(0, BODY_TOP - BODY_H / 2, 0.12), new THREE.Euler(0, 0, 0), new THREE.Vector3(BODY_W, BODY_H, 0.24))
@@ -709,8 +743,17 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
       <Inked geometry={geo.hairCap} material={hair.crown} />
       <Inked geometry={geo.hairSides} material={hair.shell} />
       <mesh geometry={geo.hairBack} material={hair.shell} />
+      {spec.hair.headband && (
+        <>
+          <mesh geometry={geo.beads[0]} material={mats.beads} />
+          <mesh geometry={geo.beads[1]} material={mats.gem} />
+        </>
+      )}
       {/* front locks framing the forehead */}
-      {[
+      {spec.hair.hairline !== 'locks' && LOCKS[spec.hair.hairline].map(([x, y, z, rx, rz, sc], i) => (
+        <mesh key={i} geometry={geo.lock} material={hair.lock} position={[x, y, z]} rotation={[rx, 0, rz]} scale={sc} />
+      ))}
+      {spec.hair.hairline === 'locks' && [
         [-0.072, 0.098, 0.084, 0.35, 0.5],
         [-0.096, 0.07, 0.06, 0.25, 0.75],
         [0.072, 0.098, 0.084, 0.35, -0.5],
@@ -927,7 +970,7 @@ export function Character({ spec: raw, rig, hands, weapon }: CharacterProps) {
             {!vanara && [-1, 1].map((sd) => (
               <mesh key={sd} geometry={geo.sideLock} material={hair.lock} position={[sd * 0.105, 0.03, -0.03]} rotation={[0.12, 0, sd * 0.1]} />
             ))}
-            {spec.hair.beard && <Beard color={spec.hair.beard.color} length={spec.hair.beard.length} />}
+            {spec.hair.beard && <Beard color={spec.hair.beard.color} length={spec.hair.beard.length} shape={spec.face.shape} />}
             {spec.hair.braid && (
               <group ref={braid} position={[0, -0.04, -0.1]}>
                 <group position={[0, 0.04, 0.1]}>

@@ -1,3 +1,4 @@
+import seconds from '@/content/voices/baarish-ke-baad.seconds.json'
 import type { Story, Vec2 } from '@/components/book3d/story/types'
 
 /**
@@ -37,6 +38,7 @@ export const baarishKeBaad: Story = {
   title: 'Baarish Ke Baad',
   subtitle: 'Ek chhoti si 3D prem kahani',
   world: 'baarish',
+  voice: { base: '/audio/baarish-ke-baad', seconds },
 
   cover: {
     mood: 'golden',

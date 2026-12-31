@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
+import { runtime } from '../../engine/runtime'
 import { toon } from '../../engine/toon'
+import { Crowd, type Act, type Person } from './Crowd'
 import { Arch, City, Deepak, Drape, Earth, M, paint, Pillar } from './parts'
 
 /**
@@ -18,7 +20,22 @@ const HOUSES = [
   { x: 16, z: -14, w: 5, h: 6, d: 5 }, { x: 24, z: -8, w: 6, h: 5, d: 6 }, { x: 17, z: 0, w: 4.5, h: 5, d: 5 }, { x: 26, z: 7, w: 6, h: 7.5, d: 6 },
 ]
 
-export function Sabha() {
+/** courtiers down both sides of the hall. Stages: 'darbar' = a celebration, 'sannata' = the court in shock, default = empty */
+function courtiers(stage?: string): Person[] {
+  if (stage !== 'darbar' && stage !== 'sannata') return []
+  const joy = stage === 'darbar'
+  return [-1, 1].flatMap((s) =>
+    Array.from({ length: runtime.lowPower ? 7 : 10 }, (_, i): Person => {
+      const back = i % 2
+      const acts: [Act, Act] = joy ? (i % 3 === 0 ? ['namaste', 'cheer'] : i % 3 === 1 ? ['cheer', 'still'] : ['still', 'namaste']) : i % 3 === 0 ? ['bow', 'weep'] : i % 3 === 1 ? ['bow', 'still'] : ['still', 'bow']
+      // two loose rows between the lamp stands at z = -3.4 and z = 1
+      return { x: s * (3.5 + back * 0.62), z: -2.7 + i * 0.32, kind: i % 4 === 2 ? 'woman' : 'man', acts }
+    }),
+  )
+}
+
+export function Sabha({ stage }: { stage?: string }) {
+  const people = useMemo(() => courtiers(stage), [stage])
   const mats = useMemo(() => {
     const floor = paint(
       'sabha-floor', 256, 256,
@@ -163,6 +180,7 @@ export function Sabha() {
       ))}
       <Drape position={[-2.6, 4.6, -8.25]} side={-1} width={1.5} height={4} />
       <Drape position={[2.6, 4.6, -8.25]} side={1} width={1.5} height={4} />
+      {people.length > 0 && <Crowd people={people} watch={['ram', 'ramVan']} />}
       <City houses={HOUSES} />
     </group>
   )
